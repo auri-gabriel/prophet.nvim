@@ -56,6 +56,9 @@ require("prophet").setup({
     -- The command receives the project root as its working directory.
     command = { "sfcc-ci", "code:deploy" },
     on_save = false,
+    debounce_ms = 400,
+    retries = 3,
+    retry_ms = 2000,
     ignore = { "node_modules", "%.git", "%.zip$" },
   },
   diagnostics = { enabled = true, scripts = true, es5 = false, profile = "core" },
@@ -122,8 +125,9 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetOverrideTemplate` / `:ProphetOverrideScript [copy|stub]` — open or create an override.
 - `:ProphetCartridges` — show discovered cartridges in a quickfix list.
 - `:ProphetUpload` — run the configured upload command.
-- `:ProphetCleanUpload` — run the configured upload command with a clean flag.
-- `:ProphetEnableUpload` / `:ProphetDisableUpload` — toggle upload-on-save.
+- `:ProphetCleanUpload` — confirm a clean upload of the current project.
+- `:ProphetCancelUpload` — cancel the current upload and pending saves.
+- `:ProphetEnableUpload` / `:ProphetDisableUpload` — toggle save uploads for this workspace.
 
 Default mappings are intentionally not installed. A useful local mapping is:
 
@@ -275,6 +279,35 @@ replace an existing CSV without a prompt. Imports validate the complete
 file before writing. Resolve unsaved changes in destination buffers first.
 Field values can contain commas, quotes and line breaks. When using a
 spreadsheet, import the columns as text to preserve literal values.
+
+## Uploads
+
+The default adapter runs the configured argument list directly in the
+workspace. Use a deployment command that works with your project and your
+own credential provider. Keep passwords out of `upload.command`. The plugin
+does not echo command arguments or process output.
+
+Use `:ProphetEnableUpload` to enable automatic saves for one workspace in
+this session. Set both `upload.enabled` and `upload.on_save` to `true` to
+enable them by default. Saves must belong to an active cartridge and pass
+the `dw.json` cartridge list, if present. Ignore patterns are Lua patterns
+on workspace-relative paths. The plugin skips symbolic links, credentials
+files, editor backups, `.git` and `node_modules`.
+
+The command receives `PROPHET_MODE` (`full`, `clean` or `changes`) and two
+JSON arrays of relative paths in `PROPHET_FILES` and `PROPHET_DELETED`.
+Full and clean command uploads have empty arrays. The external command
+controls what it deploys. A command that ignores these arrays can deploy
+the entire project on each batch. The plugin serializes uploads per root.
+
+For a Lua adapter, call `require("prophet.upload").set_adapter(adapter)`.
+Implement `adapter.upload(root, extra_args, done, request)`. Return `true` for
+synchronous success or return a cancellation function for asynchronous work.
+Call `done(true)` on success or `done({ status = 503 })` on failure. The
+request contains `mode`, `ctx`, `cartridges` and `files`. Set `adapter.manifest`
+to `true` for a file list on full uploads. The plugin retries transient HTTP
+failures up to `upload.retries` times. HTTP 401 and 404 stop immediately.
+Pass `nil` to `set_adapter` to restore the configured adapter.
 
 ## Verification
 
