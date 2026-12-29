@@ -96,10 +96,13 @@ function M.read_config(root)
 	return value
 end
 
-local function discover(root)
+local function discover(root, checkpoint)
 	local found, sites = {}, {}
 	if can_scan(root) then
 		fs.walk(root, function(path, name, kind)
+			if checkpoint then
+				checkpoint()
+			end
 			if kind == "directory" then
 				if name == "cartridge" then
 					local parent = vim.fs.dirname(path)
@@ -165,11 +168,11 @@ local function ordered(root, found, order)
 	return result
 end
 
-function M.at(root, configured)
+function M.at(root, configured, checkpoint)
 	root = fs.absolute(root)
 	local dw, err = M.read_config(root)
 	dw = dw or {}
-	local found, sites = discover(root)
+	local found, sites = discover(root, checkpoint)
 	local order = precedence(configured or config.options.cartridges.paths, dw, sites)
 	-- Project contexts can be cached by editor features. Do not retain credentials.
 	return {
@@ -264,11 +267,14 @@ function M.controllers(context)
 	return files
 end
 
-function M.endpoints(controllers)
+function M.endpoints(controllers, checkpoint)
 	local script = require("prophet.script")
 	local document = require("prophet.document")
 	local routes = {}
 	for _, file in ipairs(controllers) do
+		if checkpoint then
+			checkpoint()
+		end
 		local text = fs.read(file.path)
 		if text then
 			vim.list_extend(routes, script.routes(document.new(text), file.path, file.cartridge, file.priority))

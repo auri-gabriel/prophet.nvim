@@ -30,7 +30,7 @@ end
 -- A missing leaf can still have a symlink parent. Check each existing component
 -- before allowing a read, a new file, or a new directory in a cartridge.
 function M.join(root, relative)
-	if not M.valid_relative(relative) then
+	if not M.valid_relative(relative) or not M.is_dir(root) then
 		return nil
 	end
 	local path = root
@@ -47,7 +47,7 @@ end
 function M.within(root, path)
 	root, path = M.absolute(root), M.absolute(path)
 	local relative = M.relative(root, path)
-	return relative == "" or M.join(root, relative) ~= nil
+	return relative == "" and M.is_dir(root) or M.join(root, relative) ~= nil
 end
 
 function M.is_file(path)

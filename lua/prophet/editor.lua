@@ -1,6 +1,7 @@
 local api = vim.api
 local config = require("prophet.config")
 local isml = require("prophet.isml")
+local navigation = require("prophet.navigation")
 local M = {}
 
 local function warn(err)
@@ -10,6 +11,24 @@ local function warn(err)
 end
 
 function M.setup(group, command)
+	api.nvim_create_autocmd("BufEnter", {
+		group = group,
+		pattern = { "*.js", "*.ds" },
+		callback = function(event)
+			local file = api.nvim_buf_get_name(event.buf)
+			local section = file:match("/cartridge/([^/]+)/")
+			local opts = vim.bo[event.buf]
+			if
+				section
+				and section ~= "static"
+				and section ~= "client"
+				and (opts.omnifunc == "" or opts.omnifunc == "javascriptcomplete#CompleteJS")
+			then
+				vim.b[event.buf].prophet_completion_fallback = opts.omnifunc
+				opts.omnifunc = "v:lua.require'prophet.completion'.omnifunc"
+			end
+		end,
+	})
 	api.nvim_create_autocmd({ "BufEnter", "BufWritePost" }, {
 		group = group,
 		pattern = "*.isml",
@@ -53,10 +72,14 @@ function M.setup(group, command)
 		local _, err = isml.rename(args.args)
 		warn(err)
 	end, { nargs = "?" })
+	command("ProphetReferences", function()
+		local _, err = navigation.references()
+		warn(err)
+	end)
 	command("ProphetHover", function()
-		local info = isml.hover(0)
+		local info = navigation.hover()
 		if not info then
-			return warn("No ISML information at the cursor")
+			return warn("No SFCC information at the cursor")
 		end
 		vim.lsp.util.open_floating_preview(vim.split(info, "\n"), "plaintext", { border = "rounded", max_width = 80 })
 	end)

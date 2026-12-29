@@ -1,126 +1,178 @@
+local api = vim.api
+local refs = require("prophet.references")
 local project = require("prophet.project")
-local fs = require("prophet.fs")
-local config = require("prophet.config")
+local index = require("prophet.index")
 local M = {}
 
-local isml = require("prophet.isml")
-local dw_modules = {
-	"dw.catalog",
-	"dw.content",
-	"dw.crypto",
-	"dw.io",
-	"dw.net",
-	"dw.object",
-	"dw.order",
-	"dw.system",
-	"dw.template",
-	"dw.util",
-	"dw.web",
-}
-local server_methods = { "append", "prepend", "replace" }
+local function quote(text)
+	return "'" .. text:gsub("\\", "\\\\"):gsub("'", "\\'") .. "'"
+end
 
-local function items(values, kind)
-	local result = {}
-	for _, value in ipairs(values) do
-		result[#result + 1] = { word = value, menu = kind }
+local function modules(data, source, base, add)
+	local owner = project.owner(data.ctx, source)
+	local tail = base:match("^[*~]/(.*)$")
+	local short = tail and not vim.startswith("cartridge/", tail) and not vim.startswith(tail, "cartridge/")
+	local leading = vim.startswith(base, "/") and "/" or ""
+	for _, cart in ipairs(data.ctx.cartridges) do
+		for relative in pairs(data.modules[cart.path]) do
+			local path = short and relative:gsub("^cartridge/", "") or relative
+			add("*/" .. path, cart.name)
+			if owner == cart then
+				add("~/" .. path, cart.name)
+			end
+			add(leading .. cart.name .. "/" .. path, cart.name)
+			if owner == cart and base:match("^%.") then
+				local prefix = vim.fs.dirname(source) .. "/"
+				local file = cart.path .. "/" .. relative
+				local up = ""
+				while not vim.startswith(file, prefix) and #prefix > #cart.dir + 1 do
+					prefix = vim.fs.dirname(prefix:sub(1, -2)) .. "/"
+					up = up .. "../"
+				end
+				if vim.startswith(file, prefix) then
+					add((up == "" and "./" or up) .. file:sub(#prefix + 1), cart.name)
+				end
+			end
+		end
+	end
+end
+
+local function candidates(ctx, root, source, base)
+	local result, seen = {}, {}
+	local function add(word, menu, expansion)
+		if vim.startswith(word, base) then
+			local insert = ctx.empty and (expansion or quote(word)) or word
+			if not seen[insert] and not insert:find("%c") then
+				seen[insert] = true
+				table.insert(result, { word = insert, menu = menu })
+			end
+		end
+	end
+	local kind = ctx.kind
+	for _, name in ipairs(ctx.values or {}) do
+		add(ctx.legacy and name:sub(3) or name, "ISML " .. kind)
+	end
+	if kind == "method" then
+		for _, name in ipairs({ "append", "prepend", "replace" }) do
+			add(name, "server")
+		end
+	elseif kind == "module" and (base == "" or vim.startswith("dw/", base) or vim.startswith(base, "dw/")) then
+		for _, name in ipairs(require("prophet.classes")) do
+			add(name, "SFCC API")
+		end
+	end
+	if kind == "attribute" or kind == "value" or kind == "method" or kind == "endpoint" or base:match("^dw/") then
+		return result
+	end
+	local data = index.get(root)
+	if not data then
+		return result
+	end
+	if kind == "tag" then
+		for name, path in pairs(data.custom) do
+			add(name, path)
+		end
+	elseif kind == "module" then
+		modules(data, source, base, add)
+	elseif kind == "key" or kind == "bundle" then
+		local bundles = vim.tbl_keys(data.bundles)
+		table.sort(bundles)
+		for _, bundle in ipairs(bundles) do
+			local entries = data.bundles[bundle]
+			if kind == "bundle" then
+				if not ctx.key or entries[ctx.key] then
+					add(bundle, "Resource bundle")
+				end
+			elseif not ctx.bundle or bundle == ctx.bundle then
+				for key in pairs(entries) do
+					add(key, bundle, quote(key) .. ", " .. quote(bundle) .. ", null")
+				end
+			end
+		end
+	elseif kind == "template" then
+		local prefix = vim.startswith(base, "/") and "/" or ""
+		for name, item in pairs(data.templates) do
+			add(prefix .. name, item.cartridge)
+		end
+	elseif kind == "route" or kind == "extend" then
+		local controller = vim.fs.basename(source):gsub("%.js$", "")
+		local _, priority = project.owner(data.ctx, source)
+		for _, route in ipairs(data.routes) do
+			if kind == "route" then
+				add(route.name, route.cartridge)
+			elseif route.controller == controller and (not priority or route.priority > priority) then
+				add(route.action, route.cartridge)
+			end
+		end
 	end
 	return result
 end
 
+-- The first pass of omnifunc asks for a byte column. Neovim can temporarily
+-- remove the base text before calling the second pass, so keep the context.
+local function context(buf, row, col)
+	local doc = refs.buffer(buf)
+	if not doc.starts[row] then
+		return
+	end
+	local pos = doc.starts[row] + col
+	local ref = refs.at(doc, pos, true)
+	if not ref then
+		return
+	end
+	local start = ref.empty and pos or ref.start
+	if start < doc.starts[row] then
+		return
+	end
+	return {
+		ref = ref,
+		start = start - doc.starts[row],
+		base = doc.text:sub(start, pos - 1),
+		source = api.nvim_buf_get_name(buf),
+	}
+end
+
+local function complete(ctx, base)
+	local result = candidates(ctx.ref, project.root(ctx.source), ctx.source, base)
+	table.sort(result, function(a, b)
+		return a.word < b.word
+	end)
+	return result
+end
+
+function M.complete(buf, row, col)
+	local ctx = context(buf, row, col)
+	if not ctx then
+		return -2, {}
+	end
+	return ctx.start, complete(ctx, ctx.base)
+end
+
+local active
 function M.omnifunc(findstart, base)
+	local buf = api.nvim_get_current_buf()
+	local pos = api.nvim_win_get_cursor(0)
+	local col = pos[2]
+	if vim.fn.mode():sub(1, 1) ~= "i" and col == #api.nvim_get_current_line() - 1 then
+		col = col + 1
+	end
 	if findstart == 1 then
-		local line = vim.api.nvim_get_current_line()
-		local column = vim.api.nvim_win_get_cursor(0)[2]
-		local start = column
-		while start > 0 and line:sub(start, start):match("[%w_./~-]") do
-			start = start - 1
+		active = context(buf, pos[1], col)
+		if not active and vim.b[buf].prophet_completion_fallback == "javascriptcomplete#CompleteJS" then
+			active = { buf = buf, fallback = true }
+			return vim.fn["javascriptcomplete#CompleteJS"](findstart, base)
 		end
-		return start
-	end
-	local line = vim.api.nvim_get_current_line()
-	local before = line:sub(1, vim.api.nvim_win_get_cursor(0)[2] + 1)
-	local doc = isml.document(0)
-	local pos = doc:cursor() + ((vim.fn.mode():sub(1, 1) == "i") and 0 or 1)
-	local context = isml.completion(doc, pos)
-	if context and context.kind ~= "template" and #context.values > 0 then
-		local values = {}
-		for _, value in ipairs(context.values) do
-			if context.legacy then
-				value = value:sub(3)
-			end
-			if vim.startswith(value, base) then
-				table.insert(values, value)
-			end
+		if active then
+			active.buf = buf
 		end
-		table.sort(values)
-		return items(values, "ISML " .. context.kind)
+		return active and active.start or -2
 	end
-	if before:match("Resource%.msg[f]?%s*%(%s*[\"'][^\"']*$") then
-		local result = {}
-		for _, cartridge in ipairs(project.cartridges(project.root(), config.options.cartridges.paths)) do
-			local resources = vim.fs.find(function(name)
-				return name:match("%.properties$")
-			end, {
-				type = "file",
-				path = vim.fs.joinpath(cartridge.path, "cartridge", "templates", "resources"),
-				limit = 500,
-			})
-			for _, path in ipairs(resources) do
-				for _, value in ipairs(vim.fn.readfile(path)) do
-					local key = value:match("^([^#!][^=]*)=")
-					if key and vim.startswith(key, base) then
-						result[#result + 1] = { word = key, menu = vim.fs.basename(path) }
-					end
-				end
-			end
-		end
-		return result
+	local ctx = active and active.buf == buf and active or context(buf, pos[1], col)
+	active = nil
+	if ctx and ctx.fallback then
+		return vim.fn["javascriptcomplete#CompleteJS"](findstart, base)
 	end
-	if before:match("URLUtils%.[%w_]+%s*%(%s*[\"'][^\"']*$") then
-		local result = {}
-		for _, route in ipairs(project.routes(project.root(), config.options.cartridges.paths)) do
-			if vim.startswith(route.name, base) then
-				result[#result + 1] = { word = route.name, menu = route.path }
-			end
-		end
-		return result
-	end
-	if before:match("server%.[%w_]*$") then
-		return items(
-			vim.tbl_filter(function(method)
-				return vim.startswith(method, base)
-			end, server_methods),
-			"server method"
-		)
-	end
-	if before:match("require%s*%(%s*[\"']dw/[^\"']*$") then
-		local normalized = base:gsub("/", ".")
-		return items(
-			vim.tbl_filter(function(module)
-				return vim.startswith(module, normalized)
-			end, dw_modules),
-			"SFCC API"
-		)
-	end
-	if before:match("template%s*=%s*[\"'][^\"']*$") or before:match("require%s*%(%s*[\"'][~*]?/?[^\"']*$") then
-		local result = {}
-		for _, cartridge in ipairs(project.cartridges(project.root(), config.options.cartridges.paths)) do
-			local base_path = vim.fs.joinpath(cartridge.path, "cartridge")
-			for _, path in
-				ipairs(vim.fs.find(function(name)
-					return name:match("%.isml$") or name:match("%.js$")
-				end, { type = "file", path = base_path, limit = 500 }))
-			do
-				local relative = fs.relative(base_path, path)
-				if vim.startswith(relative, base) then
-					result[#result + 1] =
-						{ word = relative:gsub("%.isml$", ""):gsub("%.js$", ""), menu = cartridge.name }
-				end
-			end
-		end
-		return result
-	end
-	return {}
+	return ctx and complete(ctx, base) or {}
 end
 
 return M

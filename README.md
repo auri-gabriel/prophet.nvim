@@ -99,11 +99,13 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetValidate` — validate the current ISML buffer.
 - `:[range]ProphetFormat` — indent markup using the buffer's shift width.
 - `:ProphetConfig` — validate and load the project's `dw.json`.
-- `:ProphetGoto` — open the template or script reference under the cursor.
+- `:ProphetGoto` — open the definition of the reference under the cursor.
+- `:ProphetReferences` — list literal uses in project scripts and templates.
+- `:ProphetRefresh` — rebuild the current workspace index.
 - `:ProphetControllers [filter]` — list controller files in quickfix.
 - `:ProphetRoutes [filter]` — list `Controller-Action` registrations, methods and cartridges.
-- `:ProphetSymbols` — list markup symbols in quickfix.
-- `:ProphetHover` — show tag help, required attributes and available values.
+- `:ProphetSymbols` — list markup, controller actions or resource keys in quickfix.
+- `:ProphetHover` — show tag help, a resource value, an API name or the resolved path.
 - `:ProphetMatch` — jump between opening and closing tag names.
 - `:ProphetRename [name]` — rename the tag under the cursor and its matching partner.
 - `:ProphetExplorer` — browse cartridge files in a floating window.
@@ -121,6 +123,31 @@ Default mappings are intentionally not installed. A useful local mapping is:
 vim.keymap.set("n", "<leader>pg", "<cmd>ProphetGoto<cr>")
 vim.keymap.set("n", "<leader>pv", "<cmd>ProphetValidate<cr>")
 ```
+
+## SFCC navigation and completion
+
+Use `<C-x><C-o>` in a cartridge script or ISML expression. Prophet keeps a
+custom JavaScript omnifunc if one is already set. The following forms support
+completion and navigation.
+
+| Form | Target |
+| --- | --- |
+| `require` | Wildcard, current, named and relative cartridge modules, including directory aliases from `main.js` and `package.json` |
+| `require('dw/...')` | SFCC class names and local `.d.ts` declarations under `types/`, `@types/` or the workspace root |
+| `res.render`, `ISML.renderTemplate`, `isinclude`, `isdecorate`, `ismodule` | Default templates and custom tags declared in `*modules*.isml` |
+| `Resource.msg`, `Resource.msgf` | Literal keys and bundles in `templates/resources` |
+| `URLUtils.url`, `http`, `https`, `abs` | Controller actions in cartridge order |
+| `server.append`, `prepend`, `replace` | Actions in lower-priority copies of the same controller |
+
+Use `:ProphetGoto` on `module.superModule` to open the next implementation.
+Use `:ProphetReferences` on a call, a resource definition or a route. For all
+uses of a module or template, place the cursor outside a reference in that
+file. The search includes unsaved edits in indexed files. The scanner skips
+computed arguments. It does not evaluate JavaScript.
+
+Prophet builds an index per workspace in small batches. On a large project,
+wait for indexing before retrying a lookup. Saving a source file invalidates
+the index. Run `:ProphetRefresh` after changes outside Neovim.
 
 ## Controllers
 

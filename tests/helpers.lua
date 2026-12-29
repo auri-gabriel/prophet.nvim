@@ -23,6 +23,17 @@ function M.open(path)
 	return vim.api.nvim_get_current_buf()
 end
 
+function M.index(root)
+	local index = require("prophet.index")
+	assert(
+		vim.wait(2000, function()
+			return index.get(root) ~= nil
+		end, 5),
+		"Timed out while indexing"
+	)
+	return index.get(root)
+end
+
 function M.buffer(lines, name)
 	local buf = vim.api.nvim_create_buf(false, true)
 	if name then

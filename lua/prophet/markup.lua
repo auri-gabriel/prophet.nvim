@@ -49,6 +49,7 @@ local function expression(doc, from)
 		end
 		i = i + 1
 	end
+	table.insert(doc.scripts, { start = from + 2, stop = #text + 1 })
 	issue(doc, "expression", "Unclosed ISML expression", from, from + 2)
 	return #text + 1
 end

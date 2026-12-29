@@ -18,6 +18,7 @@ function M.setup(opts)
 	upload.configure()
 	local group = vim.api.nvim_create_augroup("Prophet", { clear = true })
 	vim.filetype.add({ extension = { isml = "isml", ds = "dwscript" } })
+	require("prophet.index").setup(group, command)
 	editor.setup(group, command)
 	vim.api.nvim_create_autocmd("BufWritePost", {
 		group = group,
@@ -42,30 +43,10 @@ function M.setup(opts)
 		end
 	end)
 	command("ProphetControllers", function(args)
-		local entries = {}
-		for _, file in ipairs(project.controllers(project.context())) do
-			local name = vim.fs.basename(file.path)
-			if name:lower():find(args.args:lower(), 1, true) then
-				table.insert(entries, { filename = file.path, text = name .. " [" .. file.cartridge.name .. "]" })
-			end
-		end
-		vim.fn.setqflist({}, " ", { title = "Prophet controllers", items = entries })
-		vim.cmd("copen")
+		navigation.list("controllers", args.args)
 	end, { nargs = "?" })
 	command("ProphetRoutes", function(args)
-		local entries = {}
-		for _, route in ipairs(navigation.routes()) do
-			if route.name:lower():find(args.args:lower(), 1, true) then
-				table.insert(entries, {
-					filename = route.path,
-					lnum = route.line,
-					col = route.col,
-					text = ("%s [%s, %s]"):format(route.name, route.method, route.cartridge),
-				})
-			end
-		end
-		vim.fn.setqflist({}, " ", { title = "Prophet routes", items = entries })
-		vim.cmd("copen")
+		navigation.list("routes", args.args)
 	end, { nargs = "?" })
 	command("ProphetSymbols", function()
 		local entries = vim.tbl_map(function(symbol)
