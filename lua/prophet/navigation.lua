@@ -21,7 +21,35 @@ local function reference_at_cursor()
   end
 end
 
+local function property_at_cursor()
+  local line = vim.api.nvim_get_current_line()
+  local column = vim.api.nvim_win_get_cursor(0)[2] + 1
+  local start, finish, key, bundle = line:find("Resource%.msg%s*%(%s*[\"']([^\"']+)[\"']%s*,%s*[\"']([^\"']+)")
+  if start and column >= start and column <= finish then return key, bundle end
+end
+
+local function goto_property()
+  local key, bundle = property_at_cursor()
+  if not key then return nil end
+  local root = project.root()
+  for _, cartridge in ipairs(project.cartridges(root)) do
+    local file = vim.fs.joinpath(cartridge.path, "cartridge", "templates", "resources", bundle .. ".properties")
+    if vim.fn.filereadable(file) == 1 then
+      for line_number, line in ipairs(vim.fn.readfile(file)) do
+        if line:match("^" .. vim.pesc(key) .. "=") then
+          vim.cmd("edit +" .. line_number .. " " .. vim.fn.fnameescape(file))
+          return file
+        end
+      end
+    end
+  end
+  return nil, "Could not resolve resource key: " .. key
+end
+
 function M.goto_reference()
+  local property, property_error = goto_property()
+  if property then return property end
+  if property_error then return nil, property_error end
   local reference, suffixes = reference_at_cursor()
   if not reference then return nil, "No SFCC template or script reference under the cursor" end
   local root = project.root()

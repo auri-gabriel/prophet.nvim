@@ -1,0 +1,38 @@
+local project = require("prophet.project")
+local config = require("prophet.config")
+local M = {}
+
+local tags = { "if", "elseif", "else", "loop", "iterator", "include", "decorate", "module", "content", "comment", "param", "script", "isprint", "isreplace", "iscontent" }
+
+local function items(values, kind)
+  local result = {}
+  for _, value in ipairs(values) do result[#result + 1] = { word = value, menu = kind } end
+  return result
+end
+
+function M.omnifunc(findstart, base)
+  if findstart == 1 then
+    local line = vim.api.nvim_get_current_line()
+    local column = vim.api.nvim_win_get_cursor(0)[2]
+    local start = column
+    while start > 0 and line:sub(start, start):match("[%w_./~-]") do start = start - 1 end
+    return start
+  end
+  local line = vim.api.nvim_get_current_line()
+  local before = line:sub(1, vim.api.nvim_win_get_cursor(0)[2] + 1)
+  if before:match("<isml:[%w_%-]*$") then return items(vim.tbl_filter(function(tag) return vim.startswith(tag, base) end, tags), "ISML tag") end
+  if before:match("template%s*=%s*[\"'][^\"']*$") or before:match("require%s*%(%s*[\"'][~*]?/?[^\"']*$") then
+    local result = {}
+    for _, cartridge in ipairs(project.cartridges(project.root(), config.options.cartridges.paths)) do
+      local base_path = vim.fs.joinpath(cartridge.path, "cartridge")
+      for _, path in ipairs(vim.fs.find(function(name) return name:match("%.isml$") or name:match("%.js$") end, { type = "file", path = base_path, limit = 500 })) do
+        local relative = vim.fs.relpath(base_path, path)
+        if vim.startswith(relative, base) then result[#result + 1] = { word = relative:gsub("%.isml$", ""):gsub("%.js$", ""), menu = cartridge.name } end
+      end
+    end
+    return result
+  end
+  return {}
+end
+
+return M

@@ -8,7 +8,10 @@ This plugin provides a small, editor-native core:
 - `.isml` and `.ds` file types with syntax highlighting.
 - ISML tag validation through Neovim diagnostics.
 - Cartridge-aware navigation for `isinclude`, `isdecorate`, `ismodule`,
-  `res.render`, and `require('~/...')` / `require('*/...')` references.
+  `res.render`, `Resource.msg`, and `require('~/...')` / `require('*/...')`
+  references.
+- Native omnifunc completion for ISML tags and cartridge templates/scripts.
+- Quick-find for controller files.
 - `dw.json` discovery and validation.
 - Configurable upload commands with optional upload-on-save.
 - Commands for listing cartridges and jumping to referenced templates/scripts.
@@ -66,6 +69,7 @@ through the selected deployment tool's supported credential mechanism.
 - `:ProphetValidate` — validate the current ISML buffer.
 - `:ProphetConfig` — validate and load the project's `dw.json`.
 - `:ProphetGoto` — open the template or script reference under the cursor.
+- `:ProphetControllers` — list controller files in quickfix.
 - `:ProphetCartridges` — show discovered cartridges in a quickfix list.
 - `:ProphetUpload` — run the configured upload command.
 - `:ProphetCleanUpload` — run the configured upload command with a clean flag.
