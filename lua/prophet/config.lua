@@ -9,6 +9,7 @@ local defaults = {
 		clean_flag = "--clean",
 		on_save = false,
 		debounce_ms = 400,
+		watch_ms = 1500,
 		retries = 3,
 		retry_ms = 2000,
 		ignore = { "node_modules", "%.git", "%.zip$" },

@@ -57,6 +57,7 @@ require("prophet").setup({
     command = { "sfcc-ci", "code:deploy" },
     on_save = false,
     debounce_ms = 400,
+    watch_ms = 1500,
     retries = 3,
     retry_ms = 2000,
     ignore = { "node_modules", "%.git", "%.zip$" },
@@ -127,6 +128,7 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetUpload` — run the configured upload command.
 - `:ProphetCleanUpload` — confirm a clean upload of the current project.
 - `:ProphetCancelUpload` — cancel the current upload and pending saves.
+- `:ProphetWatch[!]` / `:ProphetStopWatch` — start or stop watching active cartridges.
 - `:ProphetEnableUpload` / `:ProphetDisableUpload` — toggle save uploads for this workspace.
 
 Default mappings are intentionally not installed. A useful local mapping is:
@@ -308,6 +310,18 @@ request contains `mode`, `ctx`, `cartridges` and `files`. Set `adapter.manifest`
 to `true` for a file list on full uploads. The plugin retries transient HTTP
 failures up to `upload.retries` times. HTTP 401 and 404 stop immediately.
 Pass `nil` to `set_adapter` to restore the configured adapter.
+
+Use `:ProphetWatch` to include changes outside Neovim. The first scan sets a
+baseline without uploading. Subsequent scans compare file size, modification
+time and inode at the `watch_ms` interval. While the watcher runs it handles
+saved changes too. Restart it after changing the cartridge list. This is a
+session setting. Use `:ProphetStopWatch` to stop polling and clear pending
+changes. Use `:ProphetCancelUpload` to cancel a running deployment.
+
+By default, a deleted file stays on the sandbox. Use `:ProphetWatch!` and
+confirm to send deletions of previously observed files to the adapter. The
+command adapter only provides the paths. The external command decides
+whether to delete remote files.
 
 ## Verification
 

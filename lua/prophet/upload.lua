@@ -1,6 +1,7 @@
 local config = require("prophet.config")
 local project = require("prophet.project")
 local files = require("prophet.upload.files")
+local watch = require("prophet.upload.watch")
 local work = require("prophet.work")
 local M = { enabled = false }
 local states = {}
@@ -39,6 +40,7 @@ function M.cancel(root)
 end
 
 function M.configure()
+	watch.stop_all()
 	for root in pairs(states) do
 		M.cancel(root)
 	end
@@ -203,9 +205,11 @@ flush = function(root)
 	start(root, "changes", paths)
 end
 
-function M.enqueue(root, path, deleted)
+function M.enqueue_batch(root, paths)
 	local s = state(root)
-	s.paths[path] = deleted or false
+	for path, deleted in pairs(paths) do
+		s.paths[path] = deleted
+	end
 	stop(s.timer)
 	s.timer = vim.defer_fn(function()
 		if states[root] == s then
@@ -220,8 +224,8 @@ function M.on_save(buf)
 		return
 	end
 	local root = project.root(path)
-	if state(root).enabled then
-		M.enqueue(root, path, false)
+	if state(root).enabled and not watch.active(root) then
+		M.enqueue_batch(root, { [path] = false })
 	end
 end
 
@@ -276,6 +280,35 @@ function M.setup(group, command)
 	end)
 	command("ProphetCancelUpload", function()
 		M.cancel()
+	end)
+	command("ProphetWatch", function(args)
+		local root = project.root()
+		local function start_watch()
+			local _, err = watch.start(root, args.bang, M.enqueue_batch)
+			if err then
+				notify(err, vim.log.levels.WARN)
+			end
+		end
+		if not args.bang then
+			return start_watch()
+		end
+		vim.ui.select({ "Cancel", "Mirror deletions" }, {
+			prompt = "Also delete remote files removed under " .. root .. "?",
+		}, function(choice)
+			if choice == "Mirror deletions" then
+				start_watch()
+			end
+		end)
+	end, { bang = true })
+	command("ProphetStopWatch", function()
+		local root = project.root()
+		if watch.active(root) then
+			watch.stop(root)
+			local s = state(root)
+			stop(s.timer)
+			s.timer, s.paths = nil, {}
+			notify("Stopped watching " .. root)
+		end
 	end)
 	command("ProphetEnableUpload", function()
 		M.toggle(true)
