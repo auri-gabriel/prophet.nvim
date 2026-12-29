@@ -103,6 +103,7 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetReferences` — list literal uses in project scripts and templates.
 - `:ProphetRefresh` — rebuild the current workspace index.
 - `:ProphetControllers [filter]` — list controller files in quickfix.
+- `:ProphetControllerTree [filter]` — browse controllers and their actions in a floating window.
 - `:ProphetRoutes [filter]` — list `Controller-Action` registrations, methods and cartridges.
 - `:ProphetSymbols` — list markup, controller actions or resource keys in quickfix.
 - `:ProphetHover` — show tag help, a resource value, an API name or the resolved path.
@@ -178,6 +179,14 @@ them. Supported keys are `tag-pair`, `tags-check`, `attr-no-duplication`,
 `expression` and `encoding-off-warn`. Other HTMLHint rules are ignored.
 
 ## Cartridges and overrides
+
+Open `:ProphetExplorer` to reveal the current file. Press `<CR>` to toggle a
+directory or open a file. Use `h` and `l` to collapse and expand. Press `a`
+to create a file, `A` for a folder, `c` for a cartridge or `o` to override
+the selected file. The tree marks cartridges outside the active path as
+inactive. In `:ProphetControllerTree`, press `<CR>` on an action to jump to
+its declaration or `o` to open its controller. Both views use `r` to refresh
+and `q` to close.
 
 Run `:ProphetCreateCartridge app_custom`. A bare name goes in the workspace's
 `cartridges` directory if it exists. Otherwise the workspace root is used.
