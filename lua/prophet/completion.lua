@@ -21,6 +21,19 @@ function M.omnifunc(findstart, base)
   local line = vim.api.nvim_get_current_line()
   local before = line:sub(1, vim.api.nvim_win_get_cursor(0)[2] + 1)
   if before:match("<isml:[%w_%-]*$") then return items(vim.tbl_filter(function(tag) return vim.startswith(tag, base) end, tags), "ISML tag") end
+  if before:match("Resource%.msg[f]?%s*%(%s*[\"'][^\"']*$") then
+    local result = {}
+    for _, cartridge in ipairs(project.cartridges(project.root(), config.options.cartridges.paths)) do
+      local resources = vim.fs.find(function(name) return name:match("%.properties$") end, { type = "file", path = vim.fs.joinpath(cartridge.path, "cartridge", "templates", "resources"), limit = 500 })
+      for _, path in ipairs(resources) do
+        for _, value in ipairs(vim.fn.readfile(path)) do
+          local key = value:match("^([^#!][^=]*)=")
+          if key and vim.startswith(key, base) then result[#result + 1] = { word = key, menu = vim.fs.basename(path) } end
+        end
+      end
+    end
+    return result
+  end
   if before:match("template%s*=%s*[\"'][^\"']*$") or before:match("require%s*%(%s*[\"'][~*]?/?[^\"']*$") then
     local result = {}
     for _, cartridge in ipairs(project.cartridges(project.root(), config.options.cartridges.paths)) do

@@ -1,5 +1,6 @@
 local project = require("prophet.project")
 local config = require("prophet.config")
+local isml = require("prophet.isml")
 local M = {}
 
 local function reference_at_cursor()
@@ -57,6 +58,18 @@ function M.goto_reference()
   if not target then return nil, "Could not resolve reference: " .. reference end
   vim.cmd("edit " .. vim.fn.fnameescape(target))
   return target
+end
+
+function M.symbols(bufnr)
+  return isml.symbols(bufnr or 0)
+end
+
+function M.tag_at_cursor(bufnr)
+  bufnr = bufnr or 0
+  local line, column = vim.api.nvim_win_get_cursor(0)[1] - 1, vim.api.nvim_win_get_cursor(0)[2]
+  for _, tag in ipairs(isml.parse(bufnr)) do
+    if tag.line == line and column >= tag.column then return tag.name end
+  end
 end
 
 return M

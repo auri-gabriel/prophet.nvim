@@ -12,6 +12,17 @@ function M.root(start)
   return found[1] and vim.fs.dirname(found[1]) or vim.loop.cwd()
 end
 
+function M.context(start, configured)
+  local root = M.root(start)
+  local config, config_error = M.read_config(root)
+  return {
+    root = root,
+    config = config,
+    config_error = config_error,
+    cartridges = M.cartridges(root, configured),
+  }
+end
+
 function M.read_config(root)
   local filename = vim.fs.joinpath(root, "dw.json")
   local file = io.open(filename, "r")
@@ -46,12 +57,18 @@ function M.cartridges(root, configured)
   return result
 end
 
+function M.is_within(root, path)
+  local root_real = vim.loop.fs_realpath(root) or vim.fs.normalize(root)
+  local path_real = vim.loop.fs_realpath(path) or vim.fs.normalize(path)
+  return path_real == root_real or vim.startswith(path_real, root_real .. "/")
+end
+
 function M.resolve(root, reference, suffixes, configured)
   local normalized = reference:gsub("^~/", ""):gsub("^%*/", "")
   for _, cartridge in ipairs(M.cartridges(root, configured)) do
     for _, suffix in ipairs(suffixes or { "" }) do
       local candidate = vim.fs.joinpath(cartridge.path, "cartridge", normalized .. suffix)
-      if vim.fn.filereadable(candidate) == 1 then return candidate end
+      if vim.fn.filereadable(candidate) == 1 and M.is_within(root, candidate) then return candidate, cartridge end
     end
   end
   return nil

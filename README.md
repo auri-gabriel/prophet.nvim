@@ -11,6 +11,7 @@ This plugin provides a small, editor-native core:
   `res.render`, `Resource.msg`, and `require('~/...')` / `require('*/...')`
   references.
 - Native omnifunc completion for ISML tags and cartridge templates/scripts.
+- Resource key completion and ISML formatting, symbols, and tag rename.
 - Quick-find for controller files.
 - `dw.json` discovery and validation.
 - Configurable upload commands with optional upload-on-save.
@@ -67,9 +68,12 @@ through the selected deployment tool's supported credential mechanism.
 ## Commands
 
 - `:ProphetValidate` — validate the current ISML buffer.
+- `:ProphetFormat` — format ISML tag indentation.
 - `:ProphetConfig` — validate and load the project's `dw.json`.
 - `:ProphetGoto` — open the template or script reference under the cursor.
 - `:ProphetControllers` — list controller files in quickfix.
+- `:ProphetSymbols` — list ISML symbols in quickfix.
+- `:ProphetRename` — rename an ISML tag pair.
 - `:ProphetCartridges` — show discovered cartridges in a quickfix list.
 - `:ProphetUpload` — run the configured upload command.
 - `:ProphetCleanUpload` — run the configured upload command with a clean flag.
