@@ -4,7 +4,7 @@ prophet.setup()
 assert(vim.filetype.match({ filename = "example.isml" }) == "isml")
 assert(vim.filetype.match({ filename = "example.ds" }) == "dwscript")
 local buffer = vim.api.nvim_create_buf(false, true)
-vim.api.nvim_buf_set_lines(buffer, 0, -1, false, { "<isml:if condition=\"true\">", "hello", "</isml:if>" })
+vim.api.nvim_buf_set_lines(buffer, 0, -1, false, { '<isml:if condition="true">', "hello", "</isml:if>" })
 assert(#prophet.validate(buffer) == 0)
 vim.api.nvim_buf_set_lines(buffer, 0, -1, false, { "<isml:if>" })
 assert(#prophet.validate(buffer) == 1)
@@ -31,11 +31,18 @@ local properties_file = root .. "/app_storefront/cartridge/templates/default.pro
 vim.fn.writefile({ "# greeting", "hello=Hello, world", "quoted:key=Value" }, properties_file)
 local csv = root .. "/translations.csv"
 assert(properties.export(root, csv) == 2)
-vim.fn.writefile({ "key,value,file,locale", 'hello,"Hi, world",app_storefront/cartridge/templates/default.properties,default' }, csv)
+vim.fn.writefile(
+	{ "key,value,file,locale", 'hello,"Hi, world",app_storefront/cartridge/templates/default.properties,default' },
+	csv
+)
 assert(properties.import(root, csv) == 1)
 assert(vim.fn.readfile(properties_file)[2] == "hello=Hi, world")
 local upload = require("prophet.upload")
-assert(upload.set_adapter({ upload = function() return true end }))
+assert(upload.set_adapter({
+	upload = function()
+		return true
+	end,
+}))
 prophet.setup({ upload = { enabled = true, on_save = true } })
 assert(upload.enabled)
 local controller_dir = root .. "/app_storefront/cartridge/controllers"
@@ -43,9 +50,13 @@ vim.fn.mkdir(controller_dir, "p")
 vim.fn.writefile({ "function Show()", "end", "exports.Edit = function() end" }, controller_dir .. "/Home.js")
 local routes = prophet.project.routes(root)
 assert(#routes == 2 and routes[1].name == "Home-Edit")
-assert(prophet.project.cartridge_for(root, root .. "/app_storefront/cartridge/templates/default/home.isml").name == "app_storefront")
+assert(
+	prophet.project.cartridge_for(root, root .. "/app_storefront/cartridge/templates/default/home.isml").name
+		== "app_storefront"
+)
 local completion_items = require("prophet.completion").omnifunc
 vim.api.nvim_buf_set_lines(buffer, 0, -1, false, { "server." })
 vim.api.nvim_win_set_cursor(0, { 1, 7 })
 assert(#completion_items(0, "") == 3)
+dofile("tests/project.lua")
 print("prophet.nvim tests passed")

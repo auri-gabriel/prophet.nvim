@@ -1,103 +1,290 @@
+local config = require("prophet.config")
+local fs = require("prophet.fs")
 local M = {}
 
-local function is_dir(path)
-  return vim.fn.isdirectory(path) == 1
+local function can_scan(path)
+	return path and path ~= vim.uv.os_homedir() and path ~= vim.fs.dirname(path)
+end
+
+local function is_workspace(path)
+	for _, root in ipairs(config.options.workspace.roots) do
+		if path == fs.absolute(root) then
+			return true
+		end
+	end
+	return false
+end
+
+local function has_config(path)
+	return vim.uv.fs_lstat(path .. "/dw.json") or vim.uv.fs_lstat(path .. "/dw.js")
 end
 
 function M.root(start)
-  local path = vim.fs.normalize(start or vim.api.nvim_buf_get_name(0))
-  if path == "" then path = vim.loop.cwd() end
-  if not is_dir(path) then path = vim.fs.dirname(path) end
-  local found = vim.fs.find({ "dw.json", ".git" }, { upward = true, path = path })
-  return found[1] and vim.fs.dirname(found[1]) or vim.loop.cwd()
+	local cwd = fs.absolute(vim.fn.getcwd())
+	local filename = start or vim.api.nvim_buf_get_name(0)
+	local path = filename == "" and cwd or fs.absolute(filename)
+	local dir = fs.is_dir(path) and path or vim.fs.dirname(path)
+	local fallback
+	while can_scan(dir) do
+		if has_config(dir) or is_workspace(dir) or vim.uv.fs_lstat(dir .. "/.git") then
+			return dir
+		end
+		if vim.fs.basename(dir) == "cartridges" then
+			fallback = vim.fs.dirname(dir)
+		elseif fs.is_dir(dir .. "/cartridge") and not fallback then
+			fallback = dir
+		end
+		dir = vim.fs.dirname(dir)
+	end
+	if fs.relative(cwd, path) and can_scan(cwd) and (not fallback or fs.relative(cwd, fallback)) then
+		return cwd
+	end
+	return fallback or (fs.is_dir(path) and path or vim.fs.dirname(path))
 end
 
-function M.context(start, configured)
-  local root = M.root(start)
-  local config, config_error = M.read_config(root)
-  return {
-    root = root,
-    config = config,
-    config_error = config_error,
-    cartridges = M.cartridges(root, configured),
-  }
+local function valid_config(value)
+	if type(value) ~= "table" or (vim.islist(value) and next(value) ~= nil) then
+		return false
+	end
+	for _, key in ipairs({
+		"hostname",
+		"username",
+		"password",
+		"code-version",
+		"version",
+		"cartridgesPath",
+		"cartridgePath",
+	}) do
+		if value[key] ~= nil and type(value[key]) ~= "string" then
+			return false
+		end
+	end
+	if value.cartridge ~= nil then
+		if type(value.cartridge) ~= "table" or not vim.islist(value.cartridge) then
+			return false
+		end
+		for _, name in ipairs(value.cartridge) do
+			if type(name) ~= "string" or name == "" then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 function M.read_config(root)
-  local filename = vim.fs.joinpath(root, "dw.json")
-  local file = io.open(filename, "r")
-  if not file then return nil, "dw.json was not found at " .. root end
-  local content = file:read("*a")
-  file:close()
-  local ok, value = pcall(vim.json.decode, content)
-  if not ok or type(value) ~= "table" then return nil, "dw.json is not valid JSON" end
-  return value
+	local filename = root .. "/dw.json"
+	local ok, value
+	if vim.uv.fs_lstat(filename) then
+		local text = fs.read(filename, 1024 * 1024)
+		if not text or not text:match("^%s*{") then
+			return nil, "dw.json must be a readable JSON object"
+		end
+		ok, value = pcall(vim.json.decode, text)
+	elseif fs.is_file(root .. "/dw.js") then
+		local loader = config.options.workspace.load_dw_js
+		if not loader then
+			return nil, "dw.js requires an explicit workspace.load_dw_js callback"
+		end
+		ok, value = pcall(loader, root .. "/dw.js")
+	else
+		return nil, "No dw.json or dw.js in " .. root
+	end
+	if not ok or not valid_config(value) then
+		return nil, "Invalid sandbox configuration. Check JSON syntax, cartridge lists and field types."
+	end
+	return value
 end
 
-local function add_cartridge(result, path, seen)
-  local real = vim.loop.fs_realpath(path) or path
-  if not seen[real] and is_dir(vim.fs.joinpath(path, "cartridge")) then
-    seen[real] = true
-    result[#result + 1] = { name = vim.fs.basename(path), path = real }
-  end
+local function discover(root)
+	local found, sites = {}, {}
+	if can_scan(root) then
+		fs.walk(root, function(path, name, kind)
+			if kind == "directory" then
+				if name == "cartridge" then
+					local parent = vim.fs.dirname(path)
+					table.insert(found, { name = vim.fs.basename(parent), path = parent, dir = path })
+					return false
+				end
+				if is_workspace(path) or has_config(path) then
+					return false
+				end
+			elseif name == "site.xml" then
+				table.insert(sites, path)
+			end
+		end)
+	end
+	table.sort(found, function(a, b)
+		if a.name == b.name then
+			return a.path < b.path
+		end
+		return a.name < b.name
+	end)
+	table.sort(sites)
+	return found, sites
+end
+
+local function precedence(configured, dw, sites)
+	if #configured > 0 then
+		return configured
+	end
+	local order = dw.cartridgesPath or dw.cartridgePath
+	if not order or vim.trim(order) == "" then
+		if dw.cartridge and #dw.cartridge > 0 then
+			return dw.cartridge
+		end
+		for _, site in ipairs(sites) do
+			local xml = fs.read(site, 4 * 1024 * 1024)
+			order = xml and xml:match("<custom%-cartridges>(.-)</custom%-cartridges>")
+			if order and vim.trim(order) ~= "" then
+				break
+			end
+		end
+	end
+	return vim.split(order or "", ":", { plain = true, trimempty = true })
+end
+
+local function ordered(root, found, order)
+	if #order == 0 then
+		return found
+	end
+	local by_name, by_path, seen, result = {}, {}, {}, {}
+	for _, cart in ipairs(found) do
+		by_name[cart.name] = by_name[cart.name] or cart
+		by_path[cart.path] = cart
+		by_path[fs.relative(root, cart.path)] = cart
+	end
+	for _, item in ipairs(order) do
+		local key = vim.trim(item):gsub("^%./", ""):gsub("/$", "")
+		local cart = by_path[key] or by_name[key]
+		if cart and not seen[cart.path] then
+			seen[cart.path] = true
+			table.insert(result, cart)
+		end
+	end
+	return result
+end
+
+function M.at(root, configured)
+	root = fs.absolute(root)
+	local dw, err = M.read_config(root)
+	dw = dw or {}
+	local found, sites = discover(root)
+	local order = precedence(configured or config.options.cartridges.paths, dw, sites)
+	-- Project contexts can be cached by editor features. Do not retain credentials.
+	return {
+		root = root,
+		config_error = err,
+		config = {
+			hostname = dw.hostname,
+			version = dw["code-version"] or dw.version,
+			cartridge = dw.cartridge,
+			cartridgesPath = dw.cartridgesPath or dw.cartridgePath,
+		},
+		ignore = config.options.upload.ignore,
+		cartridges = ordered(root, found, order),
+		all = found,
+	}
+end
+
+function M.context(start, configured)
+	return M.at(M.root(start), configured)
 end
 
 function M.cartridges(root, configured)
-  local result, seen = {}, {}
-  for _, relative in ipairs(configured or {}) do
-    local path = vim.fs.is_absolute(relative) and relative or vim.fs.joinpath(root, relative)
-    add_cartridge(result, path, seen)
-  end
-  if #result == 0 then
-    for _, match in ipairs(vim.fs.find("cartridge", { type = "directory", limit = 100, path = root })) do
-      add_cartridge(result, vim.fs.dirname(match), seen)
-    end
-  end
-  table.sort(result, function(a, b) return a.name < b.name end)
-  return result
+	return M.at(root, configured).cartridges
 end
 
-function M.is_within(root, path)
-  local root_real = vim.loop.fs_realpath(root) or vim.fs.normalize(root)
-  local path_real = vim.loop.fs_realpath(path) or vim.fs.normalize(path)
-  return path_real == root_real or vim.startswith(path_real, root_real .. "/")
+M.is_within = fs.within
+
+function M.owner(context, path)
+	if path and path ~= "" then
+		for index, cart in ipairs(context.cartridges) do
+			if fs.within(cart.dir, path) then
+				return cart, index
+			end
+		end
+	end
 end
 
 function M.cartridge_for(root, path, configured)
-  for _, cartridge in ipairs(M.cartridges(root, configured)) do
-    if M.is_within(cartridge.path, path) then return cartridge end
-  end
+	return M.owner(M.at(root, configured), path)
 end
 
-function M.resolve(root, reference, suffixes, configured)
-  local normalized = reference:gsub("^~/", ""):gsub("^%*/", "")
-  for _, cartridge in ipairs(M.cartridges(root, configured)) do
-    for _, suffix in ipairs(suffixes or { "" }) do
-      local candidate = vim.fs.joinpath(cartridge.path, "cartridge", normalized .. suffix)
-      if vim.fn.filereadable(candidate) == 1 and M.is_within(root, candidate) then return candidate, cartridge end
-    end
-  end
-  return nil
+function M.lookup(ctx, reference, suffixes, source)
+	local search = ctx.cartridges
+	local prefix, tail = reference:match("^/?([^/]+)/(.+)$")
+	local name = reference:gsub("^/", "")
+	if prefix == "~" or prefix == "*" then
+		name = tail
+		if prefix == "~" and source and source ~= "" then
+			search = { (M.owner(ctx, source)) }
+		end
+	elseif prefix then
+		for _, cart in ipairs(search) do
+			if prefix == cart.name then
+				search, name = { cart }, tail
+				break
+			end
+		end
+	end
+	name = name:gsub("^cartridge/", "")
+	if not fs.valid_relative(name) then
+		return nil
+	end
+	if suffixes and suffixes[1] == ".isml" and not vim.startswith(name, "templates/") then
+		name = "templates/default/" .. name
+	end
+	for _, cart in ipairs(search) do
+		for _, suffix in ipairs(suffixes or { "" }) do
+			local path = fs.join(cart.dir, name .. suffix)
+			if fs.is_file(path) then
+				return path, cart
+			end
+		end
+	end
+end
+
+function M.resolve(root, reference, suffixes, configured, source)
+	return M.lookup(M.at(root, configured), reference, suffixes, source or vim.api.nvim_buf_get_name(0))
 end
 
 function M.routes(root, configured)
-  local routes = {}
-  for _, cartridge in ipairs(M.cartridges(root, configured)) do
-    local directory = vim.fs.joinpath(cartridge.path, "cartridge", "controllers")
-    for _, path in ipairs(vim.fs.find(function(name) return name:match("%.js$") end, { type = "file", path = directory, limit = 1000 })) do
-      local controller = vim.fs.basename(path):gsub("%.js$", "")
-      for line_number, line in ipairs(vim.fn.readfile(path)) do
-        for action in line:gmatch("function%s+([%w_]+)%s*%(") do
-          routes[#routes + 1] = { name = controller .. "-" .. action, controller = controller, action = action, path = path, line = line_number }
-        end
-        for action in line:gmatch("exports%.([%w_]+)%s*=") do
-          routes[#routes + 1] = { name = controller .. "-" .. action, controller = controller, action = action, path = path, line = line_number }
-        end
-      end
-    end
-  end
-  table.sort(routes, function(a, b) return a.name < b.name end)
-  return routes
+	local routes = {}
+	for _, cartridge in ipairs(M.cartridges(root, configured)) do
+		local directory = vim.fs.joinpath(cartridge.path, "cartridge", "controllers")
+		for _, path in
+			ipairs(vim.fs.find(function(name)
+				return name:match("%.js$")
+			end, { type = "file", path = directory, limit = 1000 }))
+		do
+			local controller = vim.fs.basename(path):gsub("%.js$", "")
+			for line_number, line in ipairs(vim.fn.readfile(path)) do
+				for action in line:gmatch("function%s+([%w_]+)%s*%(") do
+					routes[#routes + 1] = {
+						name = controller .. "-" .. action,
+						controller = controller,
+						action = action,
+						path = path,
+						line = line_number,
+					}
+				end
+				for action in line:gmatch("exports%.([%w_]+)%s*=") do
+					routes[#routes + 1] = {
+						name = controller .. "-" .. action,
+						controller = controller,
+						action = action,
+						path = path,
+						line = line_number,
+					}
+				end
+			end
+		end
+	end
+	table.sort(routes, function(a, b)
+		return a.name < b.name
+	end)
+	return routes
 end
 
 return M
