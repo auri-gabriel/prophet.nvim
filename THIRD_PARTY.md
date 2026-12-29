@@ -1,7 +1,9 @@
 # Third-party notices
 
-The SFCC module list in `lua/prophet/classes.lua` is adapted from
-[Prophet by SqrTT](https://github.com/SqrTT/prophet/blob/8d9a9a434cf101305d26b0e3ce4c89054f57b351/src/server/langServer/reqClassList.ts).
+The SFCC class list, markup snippets and service snippet are adapted from
+[the class list](https://github.com/SqrTT/prophet/blob/8d9a9a434cf101305d26b0e3ce4c89054f57b351/src/server/langServer/reqClassList.ts)
+and [the snippets](https://github.com/SqrTT/prophet/tree/8d9a9a434cf101305d26b0e3ce4c89054f57b351/snippets)
+in SqrTT/prophet.
 
 All rights reserved.
 

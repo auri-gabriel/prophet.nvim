@@ -67,6 +67,7 @@ local function complete(line, base)
 	end, require("prophet.completion").omnifunc(0, base))
 end
 t.eq({ "isinclude" }, complete("<isinc", "isinc"))
+t.eq({ "div" }, complete("<div", "div"))
 t.eq({ "condition" }, complete("<isif cond", "cond"))
 t.eq({ "session" }, complete('<isset scope="se', "se"))
 set({ '<isif condition="true">', '<isprint value="x" />', '<isprint value="y" />', "</isif>" })

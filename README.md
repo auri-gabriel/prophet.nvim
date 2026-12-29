@@ -97,6 +97,7 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 ## Commands
 
 - `:ProphetValidate` — validate the current ISML buffer.
+- `:ProphetSnippet [name]` — insert a snippet or select one for the current file type.
 - `:[range]ProphetFormat` — indent markup using the buffer's shift width.
 - `:ProphetConfig` — validate and load the project's `dw.json`.
 - `:ProphetGoto` — open the definition of the reference under the cursor.
@@ -166,6 +167,12 @@ SFRA registrations. It skips computed route names. Select a quickfix entry to
 open the declaration. Duplicate routes follow cartridge order.
 
 ## ISML editing
+
+Use `:ProphetSnippet isif` or `:ProphetSnippet isinclude_template` for ISML
+and `:ProphetSnippet div` for HTML. In JavaScript and DS, use
+`:ProphetSnippet reqURLUtils` to insert a class import or
+`:ProphetSnippet initService` for a service definition. Use command-line tab
+completion to find names. Snippets use Neovim's built-in snippet engine.
 
 Use `<C-x><C-o>` in insert mode for tag, attribute and value completion.
 For example, type `<isinc` to complete `isinclude`. Move the cursor onto a

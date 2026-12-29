@@ -20,6 +20,7 @@ function M.setup(opts)
 	vim.filetype.add({ extension = { isml = "isml", ds = "dwscript" } })
 	require("prophet.index").setup(group, command)
 	editor.setup(group, command)
+	require("prophet.snippets").setup(command)
 	vim.api.nvim_create_autocmd("BufWritePost", {
 		group = group,
 		pattern = { "*.isml", "*.ds", "*.js", "*.json", "*.css" },

@@ -52,7 +52,13 @@ local function candidates(ctx, root, source, base)
 	for _, name in ipairs(ctx.values or {}) do
 		add(ctx.legacy and name:sub(3) or name, "ISML " .. kind)
 	end
-	if kind == "method" then
+	if kind == "tag" and not ctx.legacy then
+		for name in pairs(require("prophet.markup_snippets")) do
+			if not vim.startswith(name, "is") and name ~= "html5" and name ~= "doctype" then
+				add(name, "HTML tag")
+			end
+		end
+	elseif kind == "method" then
 		for _, name in ipairs({ "append", "prepend", "replace" }) do
 			add(name, "server")
 		end
