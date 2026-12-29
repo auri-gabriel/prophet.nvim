@@ -1,0 +1,57 @@
+local t = dofile("tests/helpers.lua")
+local api = vim.api
+local project = require("prophet.project")
+local logs = require("prophet.logs")
+local root = t.fixture()
+t.file(root .. "/dw.json", { '{"cartridgesPath":"z_shop:base"}' })
+local one = t.file(root .. "/app/z_shop/cartridge/controllers/Home.js", { "", "test", "end" })
+local two = t.file(root .. "/base/cartridge/scripts/helpers.ds", { "", "script" })
+local log = t.file(root .. "/logs/custom-error.log", {
+	"[2025-02-02 02:03:04 GMT] ERROR reference",
+	"  at show (z_shop/cartridge/controllers/Home.js:2:3)",
+	"  /base/cartridge/scripts/helpers.ds#2",
+	"  from z_shop/cartridge/../../dw.json:1",
+	"  ignored external/cartridge/file.js:5",
+	"  z_shop/cartridge/controllers/Home.js:3  base/cartridge/scripts/helpers.ds#2",
+})
+t.file(root .. "/logs/debug.log")
+t.file(root .. "/nested/dw.json", { "{}" })
+t.file(root .. "/nested/ignore.log")
+assert(vim.uv.fs_symlink(log, root .. "/logs/fake.log"))
+local ctx = t.index(root).ctx
+t.eq("/z_shop/cartridge/controllers/Home.js", project.debug_path(ctx, one))
+t.eq(one, project.source_path(ctx, "/z_shop/cartridge/controllers/Home.js"))
+t.eq(two, project.source_path(ctx, "base/cartridge/scripts/helpers.ds"))
+t.eq(nil, project.source_path(ctx, "/z_shop/cartridge/../../dw.json"))
+t.eq(nil, project.source_path(ctx, "/z_shop/.project"))
+t.eq(nil, project.source_path(ctx, "/cartridge/scripts/helpers.ds"))
+t.open(one)
+vim.cmd("ProphetLogs ERROR")
+local list = vim.fn.getqflist()
+t.eq(1, #list)
+t.eq(log, vim.fn.bufname(list[1].bufnr))
+t.file(root .. "/logs/error-new.log")
+vim.cmd("ProphetRefreshLogs")
+assert(vim.wait(2000, function()
+	return #vim.fn.getqflist() == 2
+end, 5))
+vim.cmd("cclose")
+t.open(log)
+t.eq("dwlog", vim.bo.filetype)
+t.eq("dwlog", vim.b.current_syntax)
+t.eq("dwlogError", vim.fn.synIDattr(vim.fn.synID(1, 27, 1), "name"))
+api.nvim_win_set_cursor(0, { 2, 0 })
+vim.cmd("ProphetGoto")
+t.eq(one, api.nvim_buf_get_name(0))
+t.eq({ 2, 2 }, api.nvim_win_get_cursor(0))
+t.open(log)
+api.nvim_win_set_cursor(0, { 6, 50 })
+vim.cmd("ProphetGoto")
+t.eq(two, api.nvim_buf_get_name(0))
+t.open(log)
+vim.cmd("ProphetLogLocations")
+t.eq(4, #vim.fn.getqflist())
+vim.cmd("cclose")
+t.eq(0, #logs.locations(ctx, "test z_shop/cartridge/bad.js:1"))
+t.eq(0, #logs.locations(ctx, "test z_shop/cartridge/controllers/Home.js:0"))
+print("log tests passed")

@@ -110,7 +110,9 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetMatch` — jump between opening and closing tag names.
 - `:ProphetRename [name]` — rename the tag under the cursor and its matching partner.
 - `:ProphetExplorer` — browse cartridge files in a floating window.
-- `:ProphetLogs [filter]` — list local log files in quickfix.
+- `:ProphetLogs [filter]` — list local logs by filename in quickfix.
+- `:ProphetRefreshLogs` — rescan local logs with the last filter.
+- `:ProphetLogLocations` — collect local stack trace targets in quickfix.
 - `:ProphetExportProperties[!] [file]` — export one row per key and file.
 - `:ProphetExportTranslations[!] [file]` — export one column per locale.
 - `:ProphetImportProperties [file]` — import either CSV format.
@@ -199,6 +201,14 @@ source by default. Use `:ProphetOverrideScript stub` to extend the next
 implementation with `module.superModule`. This mode offers higher-priority
 cartridges and generates a controller or a plain module. For an existing
 override, choose whether to open it, cancel or overwrite it.
+
+## Logs
+
+Open a local log with `:ProphetLogs error`. Use `:ProphetGoto` on a line such
+as `app_custom/cartridge/controllers/Home.js:42:5` or
+`/app_custom/cartridge/scripts/order.js#20`. If the line contains several
+paths, place the cursor on a specific one. Only existing files in the active
+cartridge path are eligible. Prophet leaves the original log text intact.
 
 ## Translation CSV
 

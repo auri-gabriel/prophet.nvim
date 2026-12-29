@@ -30,6 +30,9 @@ local function resolve(ref, source)
 end
 
 function M.goto_reference()
+	if vim.bo.filetype == "dwlog" or api.nvim_buf_get_name(0):match("%.log$") then
+		return require("prophet.logs").goto_reference()
+	end
 	local item, err = resolve(current())
 	if not item then
 		return nil, err

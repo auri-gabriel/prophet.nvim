@@ -97,7 +97,7 @@ function M.read_config(root)
 end
 
 local function discover(root, checkpoint)
-	local found, sites, preferences = {}, {}, {}
+	local found, sites, preferences, logs = {}, {}, {}, {}
 	if can_scan(root) then
 		fs.walk(root, function(path, name, kind)
 			if checkpoint then
@@ -116,6 +116,8 @@ local function discover(root, checkpoint)
 				table.insert(sites, path)
 			elseif name == "preferences.xml" then
 				table.insert(preferences, path)
+			elseif name:match("%.log$") then
+				table.insert(logs, path)
 			end
 		end)
 	end
@@ -127,7 +129,7 @@ local function discover(root, checkpoint)
 	end)
 	table.sort(sites)
 	table.sort(preferences)
-	return found, sites, preferences
+	return found, sites, preferences, logs
 end
 
 local function precedence(configured, dw, sites)
@@ -175,7 +177,7 @@ function M.at(root, configured, checkpoint)
 	root = fs.absolute(root)
 	local dw, err = M.read_config(root)
 	dw = dw or {}
-	local found, sites, preferences = discover(root, checkpoint)
+	local found, sites, preferences, logs = discover(root, checkpoint)
 	local order = precedence(configured or config.options.cartridges.paths, dw, sites)
 	-- Project contexts can be cached by editor features. Do not retain credentials.
 	return {
@@ -191,6 +193,7 @@ function M.at(root, configured, checkpoint)
 		cartridges = ordered(root, found, order),
 		all = found,
 		preferences = preferences,
+		logs = logs,
 	}
 end
 
@@ -216,6 +219,28 @@ end
 
 function M.cartridge_for(root, path, configured)
 	return M.owner(M.at(root, configured), path)
+end
+
+function M.debug_path(ctx, path)
+	local cart = M.owner(ctx, path)
+	if cart and fs.within(ctx.root, path) and fs.is_file(path) then
+		return "/" .. cart.name .. "/" .. fs.relative(cart.path, path)
+	end
+end
+
+function M.source_path(ctx, remote)
+	local name, tail = remote:match("^/?([%w_.%-]+)/cartridge/(.+)$")
+	if not name or not fs.valid_relative(tail) then
+		return nil
+	end
+	for _, cart in ipairs(ctx.cartridges) do
+		if cart.name == name then
+			local path = fs.join(cart.dir, tail)
+			if path and fs.within(ctx.root, path) and fs.is_file(path) then
+				return path
+			end
+		end
+	end
 end
 
 function M.lookup(ctx, reference, suffixes, source)

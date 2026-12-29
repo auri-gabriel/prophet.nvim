@@ -75,7 +75,9 @@ local function collect(index, cart, checkpoint)
 		end
 		local template = relative:match("^templates/default/(.+)%.isml$")
 		local bundle = relative:match("^templates/resources/([^/]+)%.properties$")
-		if template then
+		if name:match("%.log$") then
+			table.insert(index.ctx.logs, path)
+		elseif template then
 			index.templates[template] = index.templates[template] or { path = path, cartridge = cart.name }
 			table.insert(index.sources, path)
 			if name:lower():find("modules", 1, true) then
@@ -116,6 +118,7 @@ function M.build(root, checkpoint)
 		collect(index, cart, checkpoint)
 	end
 	index.controllers = project.controllers(context)
+	table.sort(context.logs)
 	index.routes = project.endpoints(index.controllers, checkpoint)
 	return index
 end
