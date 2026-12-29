@@ -5,6 +5,7 @@ local isml = require("prophet.isml")
 local navigation = require("prophet.navigation")
 local properties = require("prophet.properties")
 local ui = require("prophet.ui")
+local override = require("prophet.override")
 local upload = require("prophet.upload")
 local completion = require("prophet.completion")
 
@@ -89,6 +90,19 @@ function M.setup(opts)
       if not count then vim.notify("Prophet: " .. err, vim.log.levels.ERROR)
       else vim.notify("Prophet: imported " .. count .. " properties") end
     end)
+  end)
+  command("ProphetOverrideTemplate", function()
+    if not vim.api.nvim_get_current_buf() then return end
+    local filename = vim.api.nvim_buf_get_name(0)
+    if not filename:match("%.isml$") then vim.notify("Prophet: current buffer is not an ISML template", vim.log.levels.WARN); return end
+    local ok, err = override.copy_current()
+    if not ok and err then vim.notify("Prophet: " .. err, vim.log.levels.WARN) end
+  end)
+  command("ProphetOverrideScript", function()
+    local filename = vim.api.nvim_buf_get_name(0)
+    if not filename:match("%.js$") then vim.notify("Prophet: current buffer is not a JavaScript file", vim.log.levels.WARN); return end
+    local ok, err = override.copy_current()
+    if not ok and err then vim.notify("Prophet: " .. err, vim.log.levels.WARN) end
   end)
   command("ProphetUpload", function() upload.upload() end)
   command("ProphetCleanUpload", function() upload.clean_upload() end)

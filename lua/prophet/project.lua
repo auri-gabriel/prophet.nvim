@@ -63,6 +63,12 @@ function M.is_within(root, path)
   return path_real == root_real or vim.startswith(path_real, root_real .. "/")
 end
 
+function M.cartridge_for(root, path, configured)
+  for _, cartridge in ipairs(M.cartridges(root, configured)) do
+    if M.is_within(cartridge.path, path) then return cartridge end
+  end
+end
+
 function M.resolve(root, reference, suffixes, configured)
   local normalized = reference:gsub("^~/", ""):gsub("^%*/", "")
   for _, cartridge in ipairs(M.cartridges(root, configured)) do
