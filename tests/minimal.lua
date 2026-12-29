@@ -26,4 +26,12 @@ assert(vim.api.nvim_buf_get_lines(buffer, 0, -1, false)[1] == "<isml:if>")
 assert(#require("prophet.isml").symbols(buffer) == 1)
 assert(require("prophet.isml").rename_tag(buffer, "if", "loop"))
 assert(vim.api.nvim_buf_get_lines(buffer, 0, 1, false)[1] == "<isml:loop>")
+local properties = require("prophet.properties")
+local properties_file = root .. "/app_storefront/cartridge/templates/default.properties"
+vim.fn.writefile({ "# greeting", "hello=Hello, world", "quoted:key=Value" }, properties_file)
+local csv = root .. "/translations.csv"
+assert(properties.export(root, csv) == 2)
+vim.fn.writefile({ "key,value,file,locale", 'hello,"Hi, world",app_storefront/cartridge/templates/default.properties,default' }, csv)
+assert(properties.import(root, csv) == 1)
+assert(vim.fn.readfile(properties_file)[2] == "hello=Hi, world")
 print("prophet.nvim tests passed")

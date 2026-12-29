@@ -12,6 +12,7 @@ This plugin provides a small, editor-native core:
   references.
 - Native omnifunc completion for ISML tags and cartridge templates/scripts.
 - Resource key completion and ISML formatting, symbols, and tag rename.
+- A core-Neovim cartridge explorer, local log quickfix, and properties CSV tools.
 - Quick-find for controller files.
 - `dw.json` discovery and validation.
 - Configurable upload commands with optional upload-on-save.
@@ -74,6 +75,9 @@ through the selected deployment tool's supported credential mechanism.
 - `:ProphetControllers` — list controller files in quickfix.
 - `:ProphetSymbols` — list ISML symbols in quickfix.
 - `:ProphetRename` — rename an ISML tag pair.
+- `:ProphetExplorer` — browse cartridge files in a floating window.
+- `:ProphetLogs [filter]` — list local log files in quickfix.
+- `:ProphetExportProperties` / `:ProphetImportProperties` — exchange resource values as CSV.
 - `:ProphetCartridges` — show discovered cartridges in a quickfix list.
 - `:ProphetUpload` — run the configured upload command.
 - `:ProphetCleanUpload` — run the configured upload command with a clean flag.
