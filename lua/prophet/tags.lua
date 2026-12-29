@@ -117,4 +117,18 @@ define(
 	{ view = { "none", "searchhit", "recommendation", "setproduct", "detail" } }
 )
 define("isinputfield", "Render a form field.", false, "type formfield")
+define("isactivedatahead", "Include active data in the page head.", false, "")
+define("isactivedatacontext", "Set the category for active data.", false, "category")
+define("isanalyticsoff", "Disable page analytics.", false, "")
+define("iscontentasset", "Render a content asset.", false, "aid")
+define("iscookie", "Set a response cookie.", false, "name value", "domain path max-age secure")
+define(
+	"isremove",
+	"Remove a variable from its scope.",
+	false,
+	"name scope",
+	nil,
+	{ scope = { "page", "session", "request" } }
+)
+define("isselect", "Render an HTML selection list.", false, "name iterator description value", "condition encoding")
 return M

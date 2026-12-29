@@ -42,7 +42,7 @@ local function settings(buf)
 		{ upward = true, path = vim.fs.dirname(filename), stop = vim.fs.dirname(root), type = "file" }
 	)[1]
 	if file and fs.within(root, file) then
-		local ok, rules = pcall(vim.json.decode, fs.read(file, 256 * 1024) or "")
+		local ok, rules = pcall(require("prophet.jsonc").decode, fs.read(file, 256 * 1024) or "")
 		if ok and type(rules) == "table" then
 			return rules
 		end
@@ -53,9 +53,8 @@ end
 function M.validate(buf)
 	buf = buffer_id(buf)
 	local rules = settings(buf)
-	local errors = vim.tbl_filter(function(issue)
-		return rules[issue.code] ~= false
-	end, M.document(buf).errors)
+	local strict = require("prophet.config").options.diagnostics.profile == "prophet"
+	local errors = require("prophet.lint").check(M.document(buf), rules, strict)
 	vim.diagnostic.set(diagnostics, buf, errors)
 	return errors
 end

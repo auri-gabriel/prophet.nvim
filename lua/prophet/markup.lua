@@ -57,6 +57,7 @@ end
 local function attribute_value(doc, attr, i)
 	local text = doc.text
 	local quote = text:sub(i, i):match("[\"']")
+	attr.quote = quote
 	i = i + (quote and 1 or 0)
 	attr.value_start = i
 	while i <= #text do
@@ -215,7 +216,7 @@ function M.parse(text)
 		end
 		if text:sub(from, from + 3) == "<!--" then
 			local stop = (text:find("-->", from + 4, true) or #text - 2) + 3
-			table.insert(doc.raw, { start = from, stop = stop })
+			table.insert(doc.raw, { start = from, stop = stop, kind = "html_comment" })
 			i = stop
 		elseif text:sub(from, from + 1) == "${" then
 			i = expression(doc, from)

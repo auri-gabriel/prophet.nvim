@@ -58,7 +58,7 @@ require("prophet").setup({
     on_save = false,
     ignore = { "node_modules", "%.git", "%.zip$" },
   },
-  diagnostics = { enabled = true, scripts = true, es5 = false },
+  diagnostics = { enabled = true, scripts = true, es5 = false, profile = "core" },
   workspace = { roots = {} },
   cartridges = {
     -- Optional ordered list of cartridge names or paths relative to the workspace.
@@ -196,9 +196,31 @@ multiline attributes, comments, script bodies and styles intact.
 Diagnostics run when you enter or save an ISML buffer. The native validator
 checks tag pairs and branch placement, required attributes, duplicate
 attributes, unclosed or empty expressions, and disabled output encoding.
-Set individual rules to `false` in a project `.htmlhintrc` JSON file to disable
-them. Supported keys are `tag-pair`, `tags-check`, `attr-no-duplication`,
-`expression` and `encoding-off-warn`. Other HTMLHint rules are ignored.
+Set individual rules to `false` in the nearest project `.htmlhintrc` file to
+disable them. JSON comments are accepted. Core keys are `tag-pair`,
+`tags-check`, `attr-no-duplication`, `expression` and `encoding-off-warn`.
+
+Set `diagnostics.profile = "prophet"` to enable additional checks for literal
+attribute values, self-closing tags, custom module includes, localization,
+ARIA values, IDs, external links, lowercase names, inline styles, empty
+sources, HTML comments and div elements without classes. You can also enable
+individual rules in the core profile. For example, use this `.htmlhintrc`.
+
+```json
+{
+  "sfcc-custom-tags": true,
+  "unsafe-external-link": true,
+  "no-whitespace-in-id-attr": true,
+  "id-unique": true,
+  "max-length": 120,
+  "tags-check": {
+    "isbadge": { "attrsRequired": ["id", ["mode", "small", "big"]], "selfclosing": true }
+  }
+}
+```
+
+These native rules cover a subset of HTMLHint. They skip computed values
+when checking enumerated attributes.
 
 ## Cartridges and overrides
 
