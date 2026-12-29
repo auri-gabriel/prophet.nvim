@@ -29,6 +29,16 @@ local function property_at_cursor()
   if start and column >= start and column <= finish then return key, bundle end
 end
 
+local function route_at_cursor()
+  local line = vim.api.nvim_get_current_line()
+  local column = vim.api.nvim_win_get_cursor(0)[2] + 1
+  local patterns = { "URLUtils%.[%w_]+%s*%(%s*[\"']([^\"']+)", "url%s*=%s*[\"']([^\"']+)" }
+  for _, pattern in ipairs(patterns) do
+    local start, finish, route = line:find(pattern)
+    if start and column >= start and column <= finish then return route end
+  end
+end
+
 local function goto_property()
   local key, bundle = property_at_cursor()
   if not key then return nil end
@@ -47,10 +57,27 @@ local function goto_property()
   return nil, "Could not resolve resource key: " .. key
 end
 
+local function goto_route()
+  local route = route_at_cursor()
+  if not route then return nil end
+  local controller, action = route:match("^([%w_]+)%-(.+)$")
+  if not controller then return nil, "Invalid SFCC route: " .. route end
+  for _, item in ipairs(project.routes(project.root(), config.options.cartridges.paths)) do
+    if item.controller == controller and item.action == action then
+      vim.cmd("edit +" .. item.line .. " " .. vim.fn.fnameescape(item.path))
+      return item.path
+    end
+  end
+  return nil, "Could not resolve route: " .. route
+end
+
 function M.goto_reference()
   local property, property_error = goto_property()
   if property then return property end
   if property_error then return nil, property_error end
+  local route, route_error = goto_route()
+  if route then return route end
+  if route_error then return nil, route_error end
   local reference, suffixes = reference_at_cursor()
   if not reference then return nil, "No SFCC template or script reference under the cursor" end
   local root = project.root()
@@ -58,6 +85,10 @@ function M.goto_reference()
   if not target then return nil, "Could not resolve reference: " .. reference end
   vim.cmd("edit " .. vim.fn.fnameescape(target))
   return target
+end
+
+function M.routes()
+  return project.routes(project.root(), config.options.cartridges.paths)
 end
 
 function M.symbols(bufnr)

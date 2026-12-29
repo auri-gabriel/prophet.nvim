@@ -3,6 +3,7 @@ local config = require("prophet.config")
 local M = {}
 
 local tags = { "if", "elseif", "else", "loop", "iterator", "include", "decorate", "module", "content", "comment", "param", "script", "isprint", "isreplace", "iscontent" }
+local dw_modules = { "dw.catalog", "dw.content", "dw.crypto", "dw.io", "dw.net", "dw.object", "dw.order", "dw.system", "dw.template", "dw.util", "dw.web" }
 
 local function items(values, kind)
   local result = {}
@@ -33,6 +34,16 @@ function M.omnifunc(findstart, base)
       end
     end
     return result
+  end
+  if before:match("URLUtils%.[%w_]+%s*%(%s*[\"'][^\"']*$") then
+    local result = {}
+    for _, route in ipairs(project.routes(project.root(), config.options.cartridges.paths)) do
+      if vim.startswith(route.name, base) then result[#result + 1] = { word = route.name, menu = route.path } end
+    end
+    return result
+  end
+  if before:match("require%s*%(%s*[\"']dw/[^\"']*$") then
+    return items(vim.tbl_filter(function(module) return vim.startswith(module, base:gsub("/", ".")) end, dw_modules), "SFCC API")
   end
   if before:match("template%s*=%s*[\"'][^\"']*$") or before:match("require%s*%(%s*[\"'][~*]?/?[^\"']*$") then
     local result = {}

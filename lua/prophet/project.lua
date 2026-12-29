@@ -74,4 +74,24 @@ function M.resolve(root, reference, suffixes, configured)
   return nil
 end
 
+function M.routes(root, configured)
+  local routes = {}
+  for _, cartridge in ipairs(M.cartridges(root, configured)) do
+    local directory = vim.fs.joinpath(cartridge.path, "cartridge", "controllers")
+    for _, path in ipairs(vim.fs.find(function(name) return name:match("%.js$") end, { type = "file", path = directory, limit = 1000 })) do
+      local controller = vim.fs.basename(path):gsub("%.js$", "")
+      for line_number, line in ipairs(vim.fn.readfile(path)) do
+        for action in line:gmatch("function%s+([%w_]+)%s*%(") do
+          routes[#routes + 1] = { name = controller .. "-" .. action, controller = controller, action = action, path = path, line = line_number }
+        end
+        for action in line:gmatch("exports%.([%w_]+)%s*=") do
+          routes[#routes + 1] = { name = controller .. "-" .. action, controller = controller, action = action, path = path, line = line_number }
+        end
+      end
+    end
+  end
+  table.sort(routes, function(a, b) return a.name < b.name end)
+  return routes
+end
+
 return M

@@ -48,6 +48,13 @@ function M.setup(opts)
     vim.fn.setqflist(entries, "r")
     vim.cmd("copen")
   end)
+  command("ProphetRoutes", function()
+    local entries = vim.tbl_map(function(route)
+      return { filename = route.path, lnum = route.line, text = route.name }
+    end, navigation.routes())
+    vim.fn.setqflist(entries, "r")
+    vim.cmd("copen")
+  end)
   command("ProphetSymbols", function()
     local entries = vim.tbl_map(function(symbol)
       return { bufnr = 0, lnum = symbol.lnum + 1, col = symbol.col + 1, text = symbol.name }
