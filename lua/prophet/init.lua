@@ -14,13 +14,14 @@ end
 
 function M.setup(opts)
   config.setup(opts)
+  upload.configure()
   local group = vim.api.nvim_create_augroup("Prophet", { clear = true })
   vim.filetype.add({ extension = { isml = "isml", ds = "dwscript" } })
   vim.api.nvim_create_autocmd("BufEnter", { group = group, pattern = "*.isml", callback = function(args)
     vim.bo[args.buf].omnifunc = "v:lua.require'prophet.completion'.omnifunc"
     if config.options.diagnostics.enabled then isml.validate(args.buf) end
   end })
-  vim.api.nvim_create_autocmd("BufWritePost", { group = group, pattern = "*.isml", callback = function(args)
+  vim.api.nvim_create_autocmd("BufWritePost", { group = group, pattern = { "*.isml", "*.ds", "*.js", "*.json", "*.css" }, callback = function(args)
     if config.options.diagnostics.enabled then isml.validate(args.buf) end
     upload.on_save()
   end })

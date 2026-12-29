@@ -13,6 +13,7 @@ This plugin provides a small, editor-native core:
 - Native omnifunc completion for ISML tags and cartridge templates/scripts.
 - Resource key completion and ISML formatting, symbols, and tag rename.
 - A core-Neovim cartridge explorer, local log quickfix, and properties CSV tools.
+- Safe opt-in upload-on-save for cartridge files with configurable ignore patterns.
 - Quick-find for controller files.
 - `dw.json` discovery and validation.
 - Configurable upload commands with optional upload-on-save.
@@ -53,6 +54,7 @@ require("prophet").setup({
     -- The command receives the project root as its working directory.
     command = { "sfcc-ci", "code:deploy" },
     on_save = false,
+    ignore = { "node_modules", "%.git", "%.zip$" },
   },
   diagnostics = { enabled = true },
   cartridges = {

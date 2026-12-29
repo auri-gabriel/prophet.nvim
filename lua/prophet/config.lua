@@ -7,6 +7,7 @@ local defaults = {
     command = { "sfcc-ci", "code:deploy" },
     clean_flag = "--clean",
     on_save = false,
+    ignore = { "node_modules", "%.git", "%.zip$" },
   },
   cartridges = { paths = {} },
 }
