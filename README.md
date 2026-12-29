@@ -1,0 +1,88 @@
+# prophet.nvim
+
+Neovim tooling for Salesforce Commerce Cloud (SFCC) cartridges, inspired by
+[Prophet](https://github.com/SqrTT/prophet).
+
+This plugin provides a small, editor-native core:
+
+- `.isml` and `.ds` file types with syntax highlighting.
+- ISML tag validation through Neovim diagnostics.
+- Cartridge-aware navigation for `isinclude`, `isdecorate`, `ismodule`,
+  `res.render`, and `require('~/...')` / `require('*/...')` references.
+- `dw.json` discovery and validation.
+- Configurable upload commands with optional upload-on-save.
+- Commands for listing cartridges and jumping to referenced templates/scripts.
+
+The plugin does not implement the Prophet SDAPI debugger. Neovim DAP support
+requires a separately configured debug adapter, and SFCC debugger compatibility
+must be verified against the target sandbox.
+
+## Requirements
+
+- Neovim 0.10 or newer.
+- An SFCC project containing one or more `cartridge` directories.
+- Optional: `sfcc-ci` or another deployment command for upload support.
+
+## Installation
+
+With lazy.nvim:
+
+```lua
+{
+  dir = "/path/to/prophet.nvim",
+  config = function()
+    require("prophet").setup()
+  end,
+}
+```
+
+For a normal plugin manager, add this directory to `runtimepath` and call
+`require("prophet").setup()`.
+
+## Configuration
+
+```lua
+require("prophet").setup({
+  upload = {
+    enabled = false,
+    -- The command receives the project root as its working directory.
+    command = { "sfcc-ci", "code:deploy" },
+    on_save = false,
+  },
+  diagnostics = { enabled = true },
+  cartridges = {
+    -- Empty means discover every directory that contains a cartridge folder.
+    paths = {},
+  },
+})
+```
+
+Project configuration is read from `dw.json` at the workspace root. The file
+is never printed or passed as a command-line argument. Configure authentication
+through the selected deployment tool's supported credential mechanism.
+
+## Commands
+
+- `:ProphetValidate` — validate the current ISML buffer.
+- `:ProphetConfig` — validate and load the project's `dw.json`.
+- `:ProphetGoto` — open the template or script reference under the cursor.
+- `:ProphetCartridges` — show discovered cartridges in a quickfix list.
+- `:ProphetUpload` — run the configured upload command.
+- `:ProphetCleanUpload` — run the configured upload command with a clean flag.
+- `:ProphetEnableUpload` / `:ProphetDisableUpload` — toggle upload-on-save.
+
+Default mappings are intentionally not installed. A useful local mapping is:
+
+```lua
+vim.keymap.set("n", "<leader>pg", "<cmd>ProphetGoto<cr>")
+vim.keymap.set("n", "<leader>pv", "<cmd>ProphetValidate<cr>")
+```
+
+## Verification
+
+Run the included tests from this directory:
+
+```sh
+nvim --headless -u NONE -l tests/minimal.lua
+```
+

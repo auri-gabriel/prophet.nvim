@@ -1,0 +1,21 @@
+local M = {}
+
+local defaults = {
+  diagnostics = { enabled = true },
+  upload = {
+    enabled = false,
+    command = { "sfcc-ci", "code:deploy" },
+    clean_flag = "--clean",
+    on_save = false,
+  },
+  cartridges = { paths = {} },
+}
+
+M.options = vim.deepcopy(defaults)
+
+function M.setup(opts)
+  M.options = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
+  return M.options
+end
+
+return M
