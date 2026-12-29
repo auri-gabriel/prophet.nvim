@@ -29,7 +29,9 @@ local function register_bundle(index, path, bundle, cart)
 	end
 	local records = index.bundles[bundle] or {}
 	index.bundles[bundle] = records
-	for _, item in ipairs(properties.parse(vim.split(text, "\r?\n"))) do
+	local entries = properties.parse(vim.split(text, "\r?\n"))
+	for i = #entries, 1, -1 do
+		local item = entries[i]
 		records[item.key] = records[item.key]
 			or {
 				path = path,

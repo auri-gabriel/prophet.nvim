@@ -110,7 +110,9 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetRename [name]` — rename the tag under the cursor and its matching partner.
 - `:ProphetExplorer` — browse cartridge files in a floating window.
 - `:ProphetLogs [filter]` — list local log files in quickfix.
-- `:ProphetExportProperties` / `:ProphetImportProperties` — exchange resource values as CSV.
+- `:ProphetExportProperties[!] [file]` — export one row per key and file.
+- `:ProphetExportTranslations[!] [file]` — export one column per locale.
+- `:ProphetImportProperties [file]` — import either CSV format.
 - `:ProphetOverrideTemplate` / `:ProphetOverrideScript` — copy the current file to another cartridge.
 - `:ProphetCartridges` — show discovered cartridges in a quickfix list.
 - `:ProphetUpload` — run the configured upload command.
@@ -172,6 +174,30 @@ attributes, unclosed or empty expressions, and disabled output encoding.
 Set individual rules to `false` in a project `.htmlhintrc` JSON file to disable
 them. Supported keys are `tag-pair`, `tags-check`, `attr-no-duplication`,
 `expression` and `encoding-off-warn`. Other HTMLHint rules are ignored.
+
+## Translation CSV
+
+Use `:ProphetExportTranslations translations.csv` for the Prophet format.
+The header starts with `PropertyFile,Key,default`. The next columns include
+languages and regional locales from `SiteLocales` in workspace
+`preferences.xml` files and locale suffixes such as `_pt_BR`. Each cell uses
+the first matching cartridge. Missing translations stay blank.
+
+Run `:ProphetImportProperties translations.csv` and select the destination
+cartridge. Only nonempty cells update files in `cartridge/templates/resources`.
+Prophet keeps comments, unrelated keys and existing separators. It skips
+unchanged values. An import can create a missing bundle or locale file.
+
+Use `:ProphetExportProperties` for the original Neovim format
+`key,value,file,locale`. This format refers to existing properties files
+under active cartridges' `templates` directories. An empty value clears a
+key's value. The file column determines the target.
+
+Both commands prompt for a filename if you omit it. Use `!` on export to
+replace an existing CSV without a prompt. Imports validate the complete
+file before writing. Resolve unsaved changes in destination buffers first.
+Field values can contain commas, quotes and line breaks. When using a
+spreadsheet, import the columns as text to preserve literal values.
 
 ## Verification
 

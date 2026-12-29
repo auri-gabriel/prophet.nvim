@@ -66,28 +66,7 @@ function M.setup(opts)
 	command("ProphetLogs", function(args)
 		ui.logs(args.args ~= "" and args.args or nil)
 	end, { nargs = "?" })
-	command("ProphetExportProperties", function()
-		vim.ui.input({ prompt = "CSV output path: ", completion = "file" }, function(path)
-			if not path or path == "" then
-				return
-			end
-			local count = properties.export(project.root(), vim.fn.fnamemodify(path, ":p"))
-			vim.notify("Prophet: exported " .. count .. " properties")
-		end)
-	end)
-	command("ProphetImportProperties", function()
-		vim.ui.input({ prompt = "CSV input path: ", completion = "file" }, function(path)
-			if not path or path == "" then
-				return
-			end
-			local count, err = properties.import(project.root(), vim.fn.fnamemodify(path, ":p"))
-			if not count then
-				vim.notify("Prophet: " .. err, vim.log.levels.ERROR)
-			else
-				vim.notify("Prophet: imported " .. count .. " properties")
-			end
-		end)
-	end)
+	properties.setup(command)
 	command("ProphetOverrideTemplate", function()
 		if not vim.api.nvim_get_current_buf() then
 			return
