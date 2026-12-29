@@ -113,7 +113,9 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetExportProperties[!] [file]` — export one row per key and file.
 - `:ProphetExportTranslations[!] [file]` — export one column per locale.
 - `:ProphetImportProperties [file]` — import either CSV format.
-- `:ProphetOverrideTemplate` / `:ProphetOverrideScript` — copy the current file to another cartridge.
+- `:ProphetCreateCartridge [path]` — create the standard directories and project metadata.
+- `:ProphetCreateFolder [path]` / `:ProphetCreateFile [path]` — create an item beside the current cartridge file.
+- `:ProphetOverrideTemplate` / `:ProphetOverrideScript [copy|stub]` — open or create an override.
 - `:ProphetCartridges` — show discovered cartridges in a quickfix list.
 - `:ProphetUpload` — run the configured upload command.
 - `:ProphetCleanUpload` — run the configured upload command with a clean flag.
@@ -174,6 +176,20 @@ attributes, unclosed or empty expressions, and disabled output encoding.
 Set individual rules to `false` in a project `.htmlhintrc` JSON file to disable
 them. Supported keys are `tag-pair`, `tags-check`, `attr-no-duplication`,
 `expression` and `encoding-off-warn`. Other HTMLHint rules are ignored.
+
+## Cartridges and overrides
+
+Run `:ProphetCreateCartridge app_custom`. A bare name goes in the workspace's
+`cartridges` directory if it exists. Otherwise the workspace root is used.
+Give a relative path such as `store/cartridges/app_custom` to choose a parent.
+If you use an explicit cartridge path, add the new name in the intended
+position. Prophet leaves the configuration unchanged.
+
+Save the source before running an override command. Both commands copy the
+source by default. Use `:ProphetOverrideScript stub` to extend the next
+implementation with `module.superModule`. This mode offers higher-priority
+cartridges and generates a controller or a plain module. For an existing
+override, choose whether to open it, cancel or overwrite it.
 
 ## Translation CSV
 

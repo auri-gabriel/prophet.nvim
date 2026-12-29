@@ -67,31 +67,8 @@ function M.setup(opts)
 		ui.logs(args.args ~= "" and args.args or nil)
 	end, { nargs = "?" })
 	properties.setup(command)
-	command("ProphetOverrideTemplate", function()
-		if not vim.api.nvim_get_current_buf() then
-			return
-		end
-		local filename = vim.api.nvim_buf_get_name(0)
-		if not filename:match("%.isml$") then
-			vim.notify("Prophet: current buffer is not an ISML template", vim.log.levels.WARN)
-			return
-		end
-		local ok, err = override.copy_current()
-		if not ok and err then
-			vim.notify("Prophet: " .. err, vim.log.levels.WARN)
-		end
-	end)
-	command("ProphetOverrideScript", function()
-		local filename = vim.api.nvim_buf_get_name(0)
-		if not filename:match("%.js$") then
-			vim.notify("Prophet: current buffer is not a JavaScript file", vim.log.levels.WARN)
-			return
-		end
-		local ok, err = override.copy_current()
-		if not ok and err then
-			vim.notify("Prophet: " .. err, vim.log.levels.WARN)
-		end
-	end)
+	require("prophet.create").setup(command)
+	override.setup(command)
 	command("ProphetUpload", function()
 		upload.upload()
 	end)

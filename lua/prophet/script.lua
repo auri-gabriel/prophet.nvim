@@ -177,6 +177,21 @@ local function scan_range(doc, range, refs, declarations, helpers)
 	end
 end
 
+function M.exports_server(text)
+	local list = tokens(text, 1, #text + 1)
+	for i = 1, #list - 3 do
+		if
+			list[i].word == "server"
+			and list[i + 1].word == "."
+			and list[i + 2].word == "exports"
+			and list[i + 3].word == "("
+		then
+			return true
+		end
+	end
+	return false
+end
+
 function M.scan(doc)
 	local refs, declarations, helpers = {}, {}, {}
 	for _, range in ipairs(doc.scripts or { { start = 1, stop = #doc.text + 1 } }) do
