@@ -1,3 +1,6 @@
+if vim.b.did_ftplugin then
+	return
+end
+vim.b.did_ftplugin = 1
 vim.bo.commentstring = "// %s"
-vim.bo.shiftwidth = vim.bo.shiftwidth > 0 and vim.bo.shiftwidth or 2
-vim.bo.expandtab = true
+vim.b.undo_ftplugin = "setlocal commentstring<"

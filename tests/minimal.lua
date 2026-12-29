@@ -1,4 +1,5 @@
 vim.opt.rtp:prepend(vim.fn.getcwd())
+vim.o.swapfile = false
 local prophet = require("prophet")
 prophet.setup()
 assert(vim.filetype.match({ filename = "example.isml" }) == "isml")
@@ -59,4 +60,5 @@ vim.api.nvim_buf_set_lines(buffer, 0, -1, false, { "server." })
 vim.api.nvim_win_set_cursor(0, { 1, 7 })
 assert(#completion_items(0, "") == 3)
 dofile("tests/project.lua")
+dofile("tests/isml.lua")
 print("prophet.nvim tests passed")

@@ -1,0 +1,19 @@
+<isdecorate template="common/layout">
+  <isif
+    condition="${pdict.qty > 0 && pdict.name != '>'}">
+    <isloop items="${pdict.items}" var="item">
+      <span><isprint value="${item.name}" /></span>
+    </isloop>
+  <iselseif condition="${pdict.loading}" />
+    <isinclude template='common/loading'/>
+  <iselse/>
+    <iscomment><isloop>not parsed</iscomment>
+    <isscript>
+var text = "<isif>";
+    </isscript>
+    <style>
+.hero:before { content: '<isif>'; }
+    </style>
+    <!-- <isif> -->
+  </isif>
+</isdecorate>

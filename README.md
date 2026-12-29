@@ -6,7 +6,7 @@ Neovim tooling for Salesforce Commerce Cloud (SFCC) cartridges, inspired by
 This plugin provides a small, editor-native core:
 
 - `.isml` and `.ds` file types with syntax highlighting.
-- ISML tag validation through Neovim diagnostics.
+- ISML and HTML tag matching, local hover help and ISML diagnostics.
 - Cartridge-aware navigation for `isinclude`, `isdecorate`, `ismodule`,
   `res.render`, `Resource.msg`, and `require('~/...')` / `require('*/...')`
   references.
@@ -97,13 +97,15 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 ## Commands
 
 - `:ProphetValidate` — validate the current ISML buffer.
-- `:ProphetFormat` — format ISML tag indentation.
+- `:[range]ProphetFormat` — indent markup using the buffer's shift width.
 - `:ProphetConfig` — validate and load the project's `dw.json`.
 - `:ProphetGoto` — open the template or script reference under the cursor.
 - `:ProphetControllers` — list controller files in quickfix.
 - `:ProphetRoutes` — list discovered `Controller-Action` routes in quickfix.
-- `:ProphetSymbols` — list ISML symbols in quickfix.
-- `:ProphetRename` — rename an ISML tag pair.
+- `:ProphetSymbols` — list markup symbols in quickfix.
+- `:ProphetHover` — show tag help, required attributes and available values.
+- `:ProphetMatch` — jump between opening and closing tag names.
+- `:ProphetRename [name]` — rename the tag under the cursor and its matching partner.
 - `:ProphetExplorer` — browse cartridge files in a floating window.
 - `:ProphetLogs [filter]` — list local log files in quickfix.
 - `:ProphetExportProperties` / `:ProphetImportProperties` — exchange resource values as CSV.
@@ -120,11 +122,26 @@ vim.keymap.set("n", "<leader>pg", "<cmd>ProphetGoto<cr>")
 vim.keymap.set("n", "<leader>pv", "<cmd>ProphetValidate<cr>")
 ```
 
+## ISML editing
+
+Use `<C-x><C-o>` in insert mode for tag, attribute and value completion.
+For example, type `<isinc` to complete `isinclude`. Move the cursor onto a
+tag name to highlight its pair. Use `:ProphetMatch` to jump to it. The
+formatter changes leading indentation on markup lines and leaves text,
+multiline attributes, comments, script bodies and styles intact.
+
+Diagnostics run when you enter or save an ISML buffer. The native validator
+checks tag pairs and branch placement, required attributes, duplicate
+attributes, unclosed or empty expressions, and disabled output encoding.
+Set individual rules to `false` in a project `.htmlhintrc` JSON file to disable
+them. Supported keys are `tag-pair`, `tags-check`, `attr-no-duplication`,
+`expression` and `encoding-off-warn`. Other HTMLHint rules are ignored.
+
 ## Verification
 
 Run the included tests from this directory:
 
 ```sh
-nvim --headless -u NONE -l tests/minimal.lua
+nvim --headless -u NONE -i NONE -n -l tests/minimal.lua
 ```
 

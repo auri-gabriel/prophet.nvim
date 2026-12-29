@@ -7,7 +7,7 @@ local properties = require("prophet.properties")
 local ui = require("prophet.ui")
 local override = require("prophet.override")
 local upload = require("prophet.upload")
-local completion = require("prophet.completion")
+local editor = require("prophet.editor")
 
 local function command(name, fn, opts)
 	vim.api.nvim_create_user_command(name, fn, opts or {})
@@ -18,37 +18,14 @@ function M.setup(opts)
 	upload.configure()
 	local group = vim.api.nvim_create_augroup("Prophet", { clear = true })
 	vim.filetype.add({ extension = { isml = "isml", ds = "dwscript" } })
-	vim.api.nvim_create_autocmd("BufEnter", {
-		group = group,
-		pattern = "*.isml",
-		callback = function(args)
-			vim.bo[args.buf].omnifunc = "v:lua.require'prophet.completion'.omnifunc"
-			if config.options.diagnostics.enabled then
-				isml.validate(args.buf)
-			end
-		end,
-	})
+	editor.setup(group, command)
 	vim.api.nvim_create_autocmd("BufWritePost", {
 		group = group,
 		pattern = { "*.isml", "*.ds", "*.js", "*.json", "*.css" },
 		callback = function(args)
-			if config.options.diagnostics.enabled then
-				isml.validate(args.buf)
-			end
 			upload.on_save()
 		end,
 	})
-	command("ProphetValidate", function()
-		isml.validate(0)
-		vim.notify("Prophet: ISML validated")
-	end)
-	command("ProphetFormat", function()
-		if isml.format(0) then
-			vim.notify("Prophet: ISML formatted")
-		else
-			vim.notify("Prophet: buffer already formatted")
-		end
-	end)
 	command("ProphetConfig", function()
 		local root = project.root()
 		local value, err = project.read_config(root)
@@ -86,30 +63,15 @@ function M.setup(opts)
 	end)
 	command("ProphetSymbols", function()
 		local entries = vim.tbl_map(function(symbol)
-			return { bufnr = 0, lnum = symbol.lnum + 1, col = symbol.col + 1, text = symbol.name }
+			return {
+				bufnr = vim.api.nvim_get_current_buf(),
+				lnum = symbol.lnum + 1,
+				col = symbol.col + 1,
+				text = symbol.label or symbol.name,
+			}
 		end, navigation.symbols(0))
 		vim.fn.setqflist(entries, "r")
 		vim.cmd("copen")
-	end)
-	command("ProphetRename", function()
-		local old_name = navigation.tag_at_cursor(0)
-		if not old_name then
-			vim.notify("Prophet: place the cursor on an ISML tag", vim.log.levels.WARN)
-			return
-		end
-		vim.ui.input({ prompt = "Rename isml:" .. old_name .. " to: " }, function(new_name)
-			if not new_name then
-				return
-			end
-			local changed, err = isml.rename_tag(0, old_name, new_name)
-			if err then
-				vim.notify("Prophet: " .. err, vim.log.levels.ERROR)
-			elseif changed then
-				vim.notify("Prophet: renamed isml:" .. old_name)
-			else
-				vim.notify("Prophet: tag not found", vim.log.levels.WARN)
-			end
-		end)
 	end)
 	command("ProphetExplorer", function()
 		ui.explorer()

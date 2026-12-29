@@ -3,23 +3,7 @@ local fs = require("prophet.fs")
 local config = require("prophet.config")
 local M = {}
 
-local tags = {
-	"if",
-	"elseif",
-	"else",
-	"loop",
-	"iterator",
-	"include",
-	"decorate",
-	"module",
-	"content",
-	"comment",
-	"param",
-	"script",
-	"isprint",
-	"isreplace",
-	"iscontent",
-}
+local isml = require("prophet.isml")
 local dw_modules = {
 	"dw.catalog",
 	"dw.content",
@@ -55,13 +39,21 @@ function M.omnifunc(findstart, base)
 	end
 	local line = vim.api.nvim_get_current_line()
 	local before = line:sub(1, vim.api.nvim_win_get_cursor(0)[2] + 1)
-	if before:match("<isml:[%w_%-]*$") then
-		return items(
-			vim.tbl_filter(function(tag)
-				return vim.startswith(tag, base)
-			end, tags),
-			"ISML tag"
-		)
+	local doc = isml.document(0)
+	local pos = doc:cursor() + ((vim.fn.mode():sub(1, 1) == "i") and 0 or 1)
+	local context = isml.completion(doc, pos)
+	if context and context.kind ~= "template" and #context.values > 0 then
+		local values = {}
+		for _, value in ipairs(context.values) do
+			if context.legacy then
+				value = value:sub(3)
+			end
+			if vim.startswith(value, base) then
+				table.insert(values, value)
+			end
+		end
+		table.sort(values)
+		return items(values, "ISML " .. context.kind)
 	end
 	if before:match("Resource%.msg[f]?%s*%(%s*[\"'][^\"']*$") then
 		local result = {}
