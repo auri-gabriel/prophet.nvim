@@ -2,6 +2,7 @@ local M = {}
 
 local defaults = {
 	workspace = { roots = {} },
+	remote = { workspaces = {}, timeout = 30, python = "python3" },
 	diagnostics = { enabled = true, scripts = true, es5 = false, profile = "core" },
 	upload = {
 		enabled = false,

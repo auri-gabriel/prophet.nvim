@@ -1,0 +1,2 @@
+# Python uses four-space indentation. Check for tabs instead of requiring them.
+*.py whitespace=trailing-space,space-before-tab,tab-in-indent

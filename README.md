@@ -30,6 +30,8 @@ must be verified against the target sandbox.
 - Neovim 0.10 or newer.
 - An SFCC project containing one or more `cartridge` directories.
 - Optional: `sfcc-ci` or another deployment command for upload support.
+- Optional Python 3.10 or newer for direct sandbox requests. The helper uses
+  the standard library. Local editing requires no Python packages.
 
 ## Installation
 
@@ -118,6 +120,11 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:ProphetLogs [filter]` — list local logs by filename in quickfix.
 - `:ProphetRefreshLogs` — rescan local logs with the last filter.
 - `:ProphetLogLocations` — collect local stack trace targets in quickfix.
+- `:ProphetRemoteLogs [filter]` — select a remote log, newest first.
+- `:ProphetSandbox [folder]` — browse sandbox files.
+- `:ProphetRemoteRefresh` — reload the current remote file.
+- `:ProphetCleanLog` — confirm before clearing the current remote log.
+- `:ProphetCancelRemote` — cancel a pending sandbox operation in this workspace.
 - `:ProphetExportProperties[!] [file]` — export one row per key and file.
 - `:ProphetExportTranslations[!] [file]` — export one column per locale.
 - `:ProphetImportProperties [file]` — import either CSV format.
@@ -258,6 +265,37 @@ as `app_custom/cartridge/controllers/Home.js:42:5` or
 paths, place the cursor on a specific one. Only existing files in the active
 cartridge path are eligible. Prophet leaves the original log text intact.
 
+## Direct sandbox access
+
+All direct requests require an explicit mapping in your Neovim configuration.
+The absolute workspace root and hostname must match the project. Keep this
+mapping in your own configuration. Do not build it from project files.
+
+```lua
+require("prophet").setup({
+  remote = {
+    workspaces = {
+      ["/absolute/path/to/store"] = "your-sandbox.example.com",
+    },
+    python = "python3",
+    timeout = 30, -- seconds per HTTPS request
+  },
+})
+```
+
+Supply `hostname`, `username` and `password` in an untracked `dw.json`. To keep
+credentials outside the project, supply `remote.credentials = function(root,
+host) ... end` that returns a table with `username` and `password`. The helper
+receives credentials over standard input. It verifies TLS certificates and
+does not follow redirects.
+
+Use `:ProphetSandbox` to browse `Impex`, `Temp`, `Realmdata` or `Static`.
+Use `:ProphetRemoteLogs error` to select a sandbox log. Files open in
+read-only scratch buffers with swap and modelines disabled. The viewer
+accepts UTF-8 text up to 12 MiB. Use `:ProphetRemoteRefresh` to read the
+file again or `:ProphetGoto` to open a local stack frame. Clearing a log
+replaces its remote contents. It does not remove local files.
+
 ## Translation CSV
 
 Use `:ProphetExportTranslations translations.csv` for the Prophet format.
@@ -329,5 +367,9 @@ Run the included tests from this directory:
 
 ```sh
 nvim --headless -u NONE -i NONE -n -l tests/minimal.lua
+python3 -I -B -S -m unittest discover -s tests -p 'test_*.py'
 ```
+
+The tests use temporary workspaces and fake sandbox responses. They do not
+contact a live sandbox.
 
