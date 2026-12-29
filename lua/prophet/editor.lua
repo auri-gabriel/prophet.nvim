@@ -1,6 +1,7 @@
 local api = vim.api
 local config = require("prophet.config")
 local isml = require("prophet.isml")
+local javascript = require("prophet.javascript")
 local navigation = require("prophet.navigation")
 local M = {}
 
@@ -11,6 +12,7 @@ local function warn(err)
 end
 
 function M.setup(group, command)
+	javascript.setup(group)
 	api.nvim_create_autocmd("BufEnter", {
 		group = group,
 		pattern = { "*.js", "*.ds" },
@@ -58,6 +60,12 @@ function M.setup(group, command)
 		end,
 	})
 	command("ProphetValidate", function()
+		if api.nvim_buf_get_name(0):match("%.js$") then
+			local issues, parsed = javascript.validate(0)
+			local note = parsed and "" or " (JavaScript Tree-sitter parser unavailable)"
+			vim.notify(("Prophet: %d JavaScript diagnostics%s"):format(#issues, note))
+			return
+		end
 		local errors = isml.validate(0)
 		vim.notify(("Prophet: %d ISML diagnostics"):format(#errors))
 	end)

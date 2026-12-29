@@ -2,7 +2,7 @@ local M = {}
 
 local defaults = {
 	workspace = { roots = {} },
-	diagnostics = { enabled = true },
+	diagnostics = { enabled = true, scripts = true, es5 = false },
 	upload = {
 		enabled = false,
 		command = { "sfcc-ci", "code:deploy" },

@@ -82,6 +82,22 @@ local function tokens(text, start, stop)
 	return result
 end
 
+function M.modern_declarations(text)
+	local list = tokens(text, 1, #text + 1)
+	local declarations = {}
+	for i, token in ipairs(list) do
+		if
+			(token.word == "let" or token.word == "const")
+			and (not list[i - 1] or list[i - 1].word ~= ".")
+			and list[i + 1]
+			and list[i + 1].word:match("^[%a_$%[{]")
+		then
+			table.insert(declarations, token)
+		end
+	end
+	return declarations
+end
+
 local function argument(tokens, n, limit, kind, method, head)
 	local token = tokens[n]
 	local previous = tokens[n - 1]

@@ -58,7 +58,7 @@ require("prophet").setup({
     on_save = false,
     ignore = { "node_modules", "%.git", "%.zip$" },
   },
-  diagnostics = { enabled = true },
+  diagnostics = { enabled = true, scripts = true, es5 = false },
   workspace = { roots = {} },
   cartridges = {
     -- Optional ordered list of cartridge names or paths relative to the workspace.
@@ -96,7 +96,7 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 
 ## Commands
 
-- `:ProphetValidate` — validate the current ISML buffer.
+- `:ProphetValidate` — validate the current ISML or JavaScript buffer.
 - `:ProphetSnippet [name]` — insert a snippet or select one for the current file type.
 - `:[range]ProphetFormat` — indent markup using the buffer's shift width.
 - `:ProphetConfig` — validate and load the project's `dw.json`.
@@ -165,6 +165,19 @@ The scanner recognizes literal actions passed to `server.get`, `post`, `use`,
 legacy exports and retains top-level function lookup for controllers without
 SFRA registrations. It skips computed route names. Select a quickfix entry to
 open the declaration. Duplicate routes follow cartridge order.
+
+### JavaScript diagnostics
+
+With a JavaScript Tree-sitter parser on Neovim's runtime path, Prophet checks
+server-side scripts for syntax errors and warns about top-level imports
+that have no global use. It skips `dw/` imports for this warning. Checks run
+on read, save and leaving insert mode. Set `diagnostics.scripts = false` to
+disable automatic JavaScript diagnostics.
+
+Set `diagnostics.es5 = true` to flag `let` and `const` declarations in older
+storefronts. This check works without a Tree-sitter parser. It covers those
+two declarations only. Completion and navigation also work without the
+parser.
 
 ## ISML editing
 
