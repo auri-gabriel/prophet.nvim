@@ -100,8 +100,8 @@ Use `:ProphetConfig` to check configuration syntax and field types.
 - `:[range]ProphetFormat` — indent markup using the buffer's shift width.
 - `:ProphetConfig` — validate and load the project's `dw.json`.
 - `:ProphetGoto` — open the template or script reference under the cursor.
-- `:ProphetControllers` — list controller files in quickfix.
-- `:ProphetRoutes` — list discovered `Controller-Action` routes in quickfix.
+- `:ProphetControllers [filter]` — list controller files in quickfix.
+- `:ProphetRoutes [filter]` — list `Controller-Action` registrations, methods and cartridges.
 - `:ProphetSymbols` — list markup symbols in quickfix.
 - `:ProphetHover` — show tag help, required attributes and available values.
 - `:ProphetMatch` — jump between opening and closing tag names.
@@ -121,6 +121,15 @@ Default mappings are intentionally not installed. A useful local mapping is:
 vim.keymap.set("n", "<leader>pg", "<cmd>ProphetGoto<cr>")
 vim.keymap.set("n", "<leader>pv", "<cmd>ProphetValidate<cr>")
 ```
+
+## Controllers
+
+Run `:ProphetRoutes Home-` to see the route chain for `controllers/Home.js`.
+The scanner recognizes literal actions passed to `server.get`, `post`, `use`,
+`append`, `prepend` and `replace`, including multiline calls. It also recognizes
+legacy exports and retains top-level function lookup for controllers without
+SFRA registrations. It skips computed route names. Select a quickfix entry to
+open the declaration. Duplicate routes follow cartridge order.
 
 ## ISML editing
 

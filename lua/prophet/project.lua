@@ -249,42 +249,37 @@ function M.resolve(root, reference, suffixes, configured, source)
 	return M.lookup(M.at(root, configured), reference, suffixes, source or vim.api.nvim_buf_get_name(0))
 end
 
-function M.routes(root, configured)
-	local routes = {}
-	for _, cartridge in ipairs(M.cartridges(root, configured)) do
-		local directory = vim.fs.joinpath(cartridge.path, "cartridge", "controllers")
-		for _, path in
-			ipairs(vim.fs.find(function(name)
-				return name:match("%.js$")
-			end, { type = "file", path = directory, limit = 1000 }))
-		do
-			local controller = vim.fs.basename(path):gsub("%.js$", "")
-			for line_number, line in ipairs(vim.fn.readfile(path)) do
-				for action in line:gmatch("function%s+([%w_]+)%s*%(") do
-					routes[#routes + 1] = {
-						name = controller .. "-" .. action,
-						controller = controller,
-						action = action,
-						path = path,
-						line = line_number,
-					}
-				end
-				for action in line:gmatch("exports%.([%w_]+)%s*=") do
-					routes[#routes + 1] = {
-						name = controller .. "-" .. action,
-						controller = controller,
-						action = action,
-						path = path,
-						line = line_number,
-					}
-				end
+function M.controllers(context)
+	local files = {}
+	for priority, cart in ipairs(context.cartridges) do
+		fs.walk(cart.dir .. "/controllers", function(path, name, kind)
+			if kind == "directory" then
+				return false
 			end
+			if name:match("%.js$") then
+				table.insert(files, { path = path, cartridge = cart, priority = priority })
+			end
+		end)
+	end
+	return files
+end
+
+function M.endpoints(controllers)
+	local script = require("prophet.script")
+	local document = require("prophet.document")
+	local routes = {}
+	for _, file in ipairs(controllers) do
+		local text = fs.read(file.path)
+		if text then
+			vim.list_extend(routes, script.routes(document.new(text), file.path, file.cartridge, file.priority))
 		end
 	end
-	table.sort(routes, function(a, b)
-		return a.name < b.name
-	end)
+	table.sort(routes, script.route_order)
 	return routes
+end
+
+function M.routes(root, configured)
+	return M.endpoints(M.controllers(M.at(root, configured)))
 end
 
 return M

@@ -41,26 +41,32 @@ function M.setup(opts)
 			vim.notify(err, vim.log.levels.WARN)
 		end
 	end)
-	command("ProphetControllers", function()
+	command("ProphetControllers", function(args)
 		local entries = {}
-		for _, cartridge in ipairs(project.cartridges(project.root(), config.options.cartridges.paths)) do
-			local controllers = vim.fs.find(function(name)
-				return name:match("Controller%.js$")
-			end, { type = "file", path = vim.fs.joinpath(cartridge.path, "cartridge", "controllers"), limit = 500 })
-			for _, filename in ipairs(controllers) do
-				entries[#entries + 1] = { filename = filename, text = cartridge.name }
+		for _, file in ipairs(project.controllers(project.context())) do
+			local name = vim.fs.basename(file.path)
+			if name:lower():find(args.args:lower(), 1, true) then
+				table.insert(entries, { filename = file.path, text = name .. " [" .. file.cartridge.name .. "]" })
 			end
 		end
-		vim.fn.setqflist(entries, "r")
+		vim.fn.setqflist({}, " ", { title = "Prophet controllers", items = entries })
 		vim.cmd("copen")
-	end)
-	command("ProphetRoutes", function()
-		local entries = vim.tbl_map(function(route)
-			return { filename = route.path, lnum = route.line, text = route.name }
-		end, navigation.routes())
-		vim.fn.setqflist(entries, "r")
+	end, { nargs = "?" })
+	command("ProphetRoutes", function(args)
+		local entries = {}
+		for _, route in ipairs(navigation.routes()) do
+			if route.name:lower():find(args.args:lower(), 1, true) then
+				table.insert(entries, {
+					filename = route.path,
+					lnum = route.line,
+					col = route.col,
+					text = ("%s [%s, %s]"):format(route.name, route.method, route.cartridge),
+				})
+			end
+		end
+		vim.fn.setqflist({}, " ", { title = "Prophet routes", items = entries })
 		vim.cmd("copen")
-	end)
+	end, { nargs = "?" })
 	command("ProphetSymbols", function()
 		local entries = vim.tbl_map(function(symbol)
 			return {
